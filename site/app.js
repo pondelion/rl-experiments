@@ -1,0 +1,143 @@
+// 実験のページ: site/manifest.json(環境の系列 → exp の一覧)を読み、左に一覧、右に選んだ exp の中身を出す。
+// Unity の exp は、Hugging Face に置いた Web 向けのビルドを読み込み、学習した方策で動く場面をそのまま表示する。
+// 新しい exp は manifest.json に 1 項目足すだけで表示される。
+"use strict";
+
+const state = { manifest: null, unity: null };
+const $ = (sel) => document.querySelector(sel);
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+function findExp(seriesId, expId) {
+  const series = state.manifest.series.find((s) => s.id === seriesId);
+  return series ? { series, exp: series.exps.find((e) => e.id === expId) } : {};
+}
+
+function renderNav(route) {
+  const html = state.manifest.series.map((s) =>
+    `<h2>${esc(s.title)}</h2><a class="base${route.series === s.id && !route.exp ? " active" : ""}" href="#${s.id}">概要</a>` +
+    s.exps.map((e) =>
+      `<a class="exp${route.series === s.id && route.exp === e.id ? " active" : ""}" href="#${s.id}/${e.id}">${esc(e.id)}</a>`).join("")).join("");
+  $("#nav").innerHTML = `<a class="${route.series ? "" : "active"}" href="#">トップ</a>` + html;
+}
+
+function expCards(series) {
+  return `<div class="cards">` + series.exps.map((e) =>
+    `<a class="card" href="#${series.id}/${e.id}"><h3>${esc(e.title)}</h3><p>${esc(e.summary)}</p></a>`).join("") + `</div>`;
+}
+
+function renderHome() {
+  const m = state.manifest;
+  $("#main").innerHTML = `<h1>${esc(m.title)}</h1><p class="lead">${esc(m.description)}</p>` +
+    m.series.map((s) => `<h2>${esc(s.title)}</h2><p class="lead">${esc(s.summary)}</p>` + expCards(s)).join("");
+}
+
+function renderSeries(series) {
+  $("#main").innerHTML = `<h1>${esc(series.title)}</h1><p class="lead">${esc(series.summary)}</p>` +
+    `<p class="links"><a href="${state.manifest.repo_url}/tree/main/${series.dir}">README(GitHub)</a></p>` + expCards(series);
+}
+
+// 2 列の表(項目・内容)
+function kvTable(rows) {
+  return `<div class="table-wrap"><table><tbody>` +
+    rows.map(([k, v]) => `<tr><th>${esc(k)}</th><td>${esc(v)}</td></tr>`).join("") + `</tbody></table></div>`;
+}
+
+function resultsTable(r) {
+  return `<div class="table-wrap"><table><thead><tr>${r.columns.map((c) => `<th>${esc(c)}</th>`).join("")}</tr></thead><tbody>` +
+    r.rows.map((row) => `<tr>${row.map((v, i) => `<td${i ? ' class="num"' : ""}>${esc(v)}</td>`).join("")}</tr>`).join("") +
+    `</tbody></table></div>` + (r.note ? `<p class="muted small">${esc(r.note)}</p>` : "");
+}
+
+function renderExp(series, exp) {
+  const u = exp.unity;
+  $("#main").innerHTML = `<h1>${esc(exp.title)}</h1><p class="lead">${esc(exp.summary)}</p>` +
+    `<p class="links"><a href="${state.manifest.repo_url}/tree/main/${exp.dir}">README(GitHub)</a></p>` +
+    (u ? `<h2>動かす</h2><p class="muted small">${esc(u.note)}</p>` +
+      `<section class="player">` +
+      `<div class="stage" style="aspect-ratio:${u.aspect}"><canvas id="unity-canvas" tabindex="-1"></canvas>` +
+      `<div class="overlay"><button id="unity-start" class="primary">読み込んで動かす(${u.size_mb} MB)</button>` +
+      `<div class="progress" hidden><div class="bar"></div></div><p id="unity-status" class="muted small"></p></div></div>` +
+      `<div class="row"><button id="unity-fullscreen" disabled>全画面</button>` +
+      `<span class="muted small">Unity の Web 向けのビルドと方策(ONNX)は Hugging Face から読み込みます。</span></div>` +
+      `</section>` : "") +
+    (exp.task ? `<h2>環境と課題</h2>` + kvTable(exp.task) : "") +
+    (exp.results ? `<h2>結果</h2>` + resultsTable(exp.results) : "");
+  if (u) $("#unity-start").addEventListener("click", () => startUnity(u));
+}
+
+// Unity のローダー(web.loader.js)を読み込み、canvas に場面を作る。ページを移るときは quitUnity で止める
+function startUnity(u) {
+  const overlay = $(".overlay");
+  const progress = overlay.querySelector(".progress");
+  const bar = overlay.querySelector(".bar");
+  const status = $("#unity-status");
+  $("#unity-start").hidden = true;
+  progress.hidden = false;
+  status.textContent = "読み込み中…";
+
+  const config = {
+    dataUrl: `${u.build_url}/${u.name}.data.unityweb`,
+    frameworkUrl: `${u.build_url}/${u.name}.framework.js.unityweb`,
+    codeUrl: `${u.build_url}/${u.name}.wasm.unityweb`,
+    streamingAssetsUrl: "StreamingAssets",
+    companyName: "rl-experiments",
+    productName: "rl-experiments",
+    productVersion: "1.0",
+  };
+  const launch = () => createUnityInstance($("#unity-canvas"), config, (p) => {
+    bar.style.width = `${Math.round(p * 100)}%`;
+  }).then((instance) => {
+    state.unity = instance;
+    overlay.hidden = true;
+    const fs = $("#unity-fullscreen");
+    fs.disabled = false;
+    fs.onclick = () => instance.SetFullscreen(1);
+  }).catch((err) => {
+    progress.hidden = true;
+    status.textContent = `読み込めませんでした: ${err}`;
+  });
+
+  if (window.createUnityInstance) return launch();
+  const script = document.createElement("script");
+  script.src = `${u.build_url}/${u.name}.loader.js`;
+  script.onload = launch;
+  script.onerror = () => { status.textContent = "ローダーを読み込めませんでした"; };
+  document.body.appendChild(script);
+}
+
+function quitUnity() {
+  if (!state.unity) return;
+  const instance = state.unity;
+  state.unity = null;
+  instance.Quit().catch(() => { /* 既に止まっていても次の表示はできる */ });
+}
+
+function route() {
+  const [series, exp] = location.hash.replace(/^#/, "").split("/");
+  return { series: series || null, exp: exp || null };
+}
+
+function render() {
+  quitUnity();
+  const r = route();
+  renderNav(r);
+  const { series, exp } = findExp(r.series, r.exp);
+  if (exp) renderExp(series, exp);
+  else if (series) renderSeries(series);
+  else renderHome();
+  $("#nav").classList.remove("open");
+  window.scrollTo(0, 0);
+}
+
+async function main() {
+  const res = await fetch("site/manifest.json");
+  state.manifest = await res.json();
+  $(".nav-toggle").addEventListener("click", () => {
+    const open = $("#nav").classList.toggle("open");
+    $(".nav-toggle").setAttribute("aria-expanded", String(open));
+  });
+  window.addEventListener("hashchange", render);
+  render();
+}
+
+main().catch((err) => { $("#main").innerHTML = `<p class="muted">読み込めませんでした: ${esc(err.message)}</p>`; });

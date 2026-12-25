@@ -1,0 +1,40 @@
+{
+  "title": "rl-experiments",
+  "description": "強化学習の実験のページ。環境ごとに実験(exp)を並べ、学習した方策をブラウザの中で動かして見られる。学習は手元で行い、ブラウザでは学習済みのモデルで推論するだけ。",
+  "repo_url": "https://github.com/pondelion/rl-experiments",
+  "series": [
+    {
+      "id": "unity",
+      "title": "Unity",
+      "dir": "unity",
+      "summary": "Unity で作った 3D の場面を環境にして、PyTorch で書いた方策を学習する。学習した方策は ONNX にして、Web 向けにビルドした Unity の中の ML-Agents の Agent が推論する。",
+      "exps": [
+        {
+          "id": "exp00001",
+          "title": "exp00001: Hello world(球が箱まで転がる)",
+          "dir": "unity/exp00001_hello_world",
+          "summary": "床の上の球が、ランダムな位置に置かれる箱まで転がって行く課題。独自の PPO で 50 万回の行動を学習し、test の成功率 1.00(200 エピソード)。",
+          "unity": {
+            "build_url": "https://huggingface.co/tkyk1234/rl-experiments-models/resolve/main/unity/exp00001/web/Build",
+            "name": "web",
+            "size_mb": 16.4,
+            "aspect": "16 / 9",
+            "note": "球(青)が、学習した方策で箱(橙)まで転がって行く。箱に届くと、箱は床の上の別の場所に移る。"
+          },
+          "task": [
+            ["観測", "目標の位置、球の位置と速度(計 8 次元)"],
+            ["行動", "水平 2 方向の力(連続値 2 次元、±1)"],
+            ["報酬", "目標に届いたら +1 で終了。床から落ちたら報酬なしで終了"],
+            ["床", "20 × 20。目標は中心から各軸 ±8 の範囲にランダムに置く"],
+            ["学習", "PyTorch で書いた PPO(CleanRL と同じ標準の設定)。8 環境を並列に動かして 50 万回の行動"]
+          ],
+          "results": {
+            "columns": ["重み", "test の成功率", "目標までの行動の回数(平均)", "エピソード数"],
+            "rows": [["best(val で選択)", "1.00", "10.3", "200"]],
+            "note": "test は、学習・val と別の乱数の種で目標を置く環境。行動はばらつきのない平均の行動。学習は CPU のみで 11.1 分。"
+          }
+        }
+      ]
+    }
+  ]
+}
