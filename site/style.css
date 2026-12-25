@@ -59,6 +59,7 @@ a { color: var(--accent); }
 .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; margin-top: 12px; }
 .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 16px; text-decoration: none; color: var(--text); display: block; }
 .card:hover { border-color: var(--accent); }
+.card .thumb { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 4px; margin-bottom: 8px; background: #000; }
 .card h3 { margin: 0 0 4px; font-size: 15px; }
 .card p { margin: 0; font-size: 13px; color: var(--muted); }
 
@@ -68,6 +69,7 @@ button {
 }
 button:disabled { opacity: .5; cursor: default; }
 button.primary { background: var(--accent); color: var(--surface); border-color: var(--accent); padding: 8px 18px; }
+button.policy.active { border-color: var(--accent); color: var(--accent); font-weight: 600; }
 .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0; }
 
 /* Unity の場面 */
@@ -78,6 +80,8 @@ button.primary { background: var(--accent); color: var(--surface); border-color:
   position: absolute; inset: 0; display: flex; flex-direction: column; gap: 10px;
   align-items: center; justify-content: center; background: var(--surface-2);
 }
+.has-thumb .overlay { background: rgba(0, 0, 0, .35); }
+.has-thumb .overlay .muted { color: #eee; }
 .progress { width: min(320px, 70%); height: 6px; border-radius: 3px; background: var(--border); overflow: hidden; }
 .progress .bar { width: 0; height: 100%; background: var(--accent); transition: width .2s; }
 

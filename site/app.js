@@ -22,7 +22,9 @@ function renderNav(route) {
 
 function expCards(series) {
   return `<div class="cards">` + series.exps.map((e) =>
-    `<a class="card" href="#${series.id}/${e.id}"><h3>${esc(e.title)}</h3><p>${esc(e.summary)}</p></a>`).join("") + `</div>`;
+    `<a class="card" href="#${series.id}/${e.id}">` +
+    (e.thumbnail ? `<img class="thumb" src="${esc(e.thumbnail)}" alt="" loading="lazy">` : "") +
+    `<h3>${esc(e.title)}</h3><p>${esc(e.summary)}</p></a>`).join("") + `</div>`;
 }
 
 function renderHome() {
@@ -54,9 +56,15 @@ function renderExp(series, exp) {
     `<p class="links"><a href="${state.manifest.repo_url}/tree/main/${exp.dir}">README(GitHub)</a></p>` +
     (u ? `<h2>動かす</h2><p class="muted small">${esc(u.note)}</p>` +
       `<section class="player">` +
-      `<div class="stage" style="aspect-ratio:${u.aspect}"><canvas id="unity-canvas" tabindex="-1"></canvas>` +
+      // 読み込む前は、サムネイル(場面の 1 コマ)を背景に出しておく
+      `<div class="stage${exp.thumbnail ? " has-thumb" : ""}" style="aspect-ratio:${u.aspect}` +
+      (exp.thumbnail ? `;background:#000 url('${esc(exp.thumbnail)}') center/cover` : "") +
+      `"><canvas id="unity-canvas" tabindex="-1"></canvas>` +
       `<div class="overlay"><button id="unity-start" class="primary">読み込んで動かす(${u.size_mb} MB)</button>` +
       `<div class="progress" hidden><div class="bar"></div></div><p id="unity-status" class="muted small"></p></div></div>` +
+      (u.policies ? `<div class="row policies"><span class="muted small">動かし方:</span>` +
+        u.policies.map((p, i) => `<button class="policy${i === 0 ? " active" : ""}" data-policy="${esc(p.id)}" disabled>` +
+          `${esc(p.label)}</button>`).join("") + `</div>` : "") +
       `<div class="row"><button id="unity-fullscreen" disabled>全画面</button>` +
       `<span class="muted small">Unity の Web 向けのビルドと方策(ONNX)は Hugging Face から読み込みます。</span></div>` +
       `</section>` : "") +
@@ -92,6 +100,15 @@ function startUnity(u) {
     const fs = $("#unity-fullscreen");
     fs.disabled = false;
     fs.onclick = () => instance.SetFullscreen(1);
+    // 方策の切り替え: 場面の u.policy_target(GameObject の名前)の SetPolicy に名前を送る
+    document.querySelectorAll("button.policy").forEach((b) => {
+      b.disabled = false;
+      b.onclick = () => {
+        instance.SendMessage(u.policy_target, "SetPolicy", b.dataset.policy);
+        document.querySelectorAll("button.policy").forEach((x) => x.classList.toggle("active", x === b));
+        $("#unity-canvas").focus(); // キーボードの入力を Unity に渡す
+      };
+    });
   }).catch((err) => {
     progress.hidden = true;
     status.textContent = `読み込めませんでした: ${err}`;

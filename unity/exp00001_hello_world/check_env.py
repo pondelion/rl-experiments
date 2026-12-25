@@ -17,7 +17,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from lib_common.unity_env import make_vec_env  # noqa: E402
+from lib_common.envs.unity_gym import make_vec_env  # noqa: E402
 
 DEFAULT_BUILD = Path(__file__).resolve().parents[1] / "builds/exp00001/linux/HelloWorld.x86_64"
 

@@ -19,6 +19,12 @@ public static class ExperimentBuilds
 {
     public static void BuildLinux() => Build(BuildTarget.StandaloneLinux64, BuildTargetGroup.Standalone);
 
+    /// <summary>
+    /// Windows 向け。カメラの画像を観測に使う場面の学習用(WSL の中の Linux のビルドでは GPU で画面を描けないため、
+    /// Windows で動かして WSL の Python とつなぐ)。
+    /// </summary>
+    public static void BuildWindows() => Build(BuildTarget.StandaloneWindows64, BuildTargetGroup.Standalone);
+
     public static void BuildWeb()
     {
         // GitHub Pages・Hugging Face は Content-Encoding のヘッダを付けられないので、

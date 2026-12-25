@@ -1,0 +1,117 @@
+"""PPO の学習の中心の部分(GAE と、方策・価値の更新)。
+
+手順と既定値は、PPO の標準的な実装(CleanRL の ppo_continuous_action・ppo_atari)と同じ:
+GAE、方策の比のクリップ、価値の損失のクリップ、優位度のミニバッチごとの正規化、勾配のノルムのクリップ。
+データの集め方(環境の数・長さ)と評価は、実験ごとの学習スクリプトで決める。
+
+モデルは get_action_and_value(観測, 行動) → (行動, 対数確率, エントロピー, 価値) を持てばよい
+(models の ActorCritic・MultiDiscreteActorCritic)。
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Callable
+
+import numpy as np
+import torch
+from torch import nn
+
+
+@dataclass
+class PPOHyperParams:
+    """PPO の更新の設定。既定値は CleanRL の ppo_continuous_action と同じ。"""
+
+    gamma: float = 0.99
+    gae_lambda: float = 0.95
+    num_minibatches: int = 32
+    update_epochs: int = 10
+    clip_coef: float = 0.2
+    clip_vloss: bool = True
+    ent_coef: float = 0.0
+    vf_coef: float = 0.5
+    max_grad_norm: float = 0.5
+    norm_adv: bool = True
+
+
+@torch.no_grad()
+def compute_gae(rewards: torch.Tensor, values: torch.Tensor, dones: torch.Tensor,
+                next_value: torch.Tensor, next_done: torch.Tensor,
+                gamma: float, gae_lambda: float) -> tuple[torch.Tensor, torch.Tensor]:
+    """GAE で優位度と、価値の学習の目標を求める。
+
+    Args:
+        rewards, values, dones: 形 (ステップ数, 環境の数)。dones[t] は「ステップ t の観測がエピソードの最初か」
+            (1 つ前のステップでエピソードが終わったか)。
+        next_value, next_done: 集めた最後のステップの次の観測の価値と、その観測がエピソードの最初か。形 (環境の数,)。
+        gamma: 割引率。
+        gae_lambda: GAE の λ。
+
+    Returns:
+        優位度と、価値の目標(優位度 + 価値)。どちらも形 (ステップ数, 環境の数)。
+    """
+    num_steps = rewards.shape[0]
+    advantages = torch.zeros_like(rewards)
+    last_gae = torch.zeros_like(next_value)
+    for t in reversed(range(num_steps)):
+        if t == num_steps - 1:
+            next_nonterminal, next_values = 1.0 - next_done, next_value
+        else:
+            next_nonterminal, next_values = 1.0 - dones[t + 1], values[t + 1]
+        delta = rewards[t] + gamma * next_values * next_nonterminal - values[t]
+        last_gae = delta + gamma * gae_lambda * next_nonterminal * last_gae
+        advantages[t] = last_gae
+    return advantages, advantages + values
+
+
+def ppo_update(model: nn.Module, optimizer: torch.optim.Optimizer, hp: PPOHyperParams,
+               obs: torch.Tensor, actions: torch.Tensor, logprobs: torch.Tensor,
+               advantages: torch.Tensor, returns: torch.Tensor, values: torch.Tensor,
+               obs_transform: Callable[[torch.Tensor], torch.Tensor] = lambda x: x) -> dict:
+    """集めたデータを update_epochs 回、ミニバッチに分けて使い、方策と価値を更新する。
+
+    Args:
+        model: get_action_and_value を持つモデル。
+        optimizer: モデルの最適化器。
+        hp: PPO の更新の設定。
+        obs, actions, logprobs, advantages, returns, values: 集めたデータを 1 列に並べたもの。先頭の次元がデータの数。
+        obs_transform: ミニバッチの観測をモデルに入れる前の変換(例: uint8 の画像を 0〜1 の float にする)。
+
+    Returns:
+        最後のミニバッチの損失などの記録。
+    """
+    batch_size = obs.shape[0]
+    minibatch_size = batch_size // hp.num_minibatches
+    clipfracs = []
+    for _ in range(hp.update_epochs):
+        perm = torch.randperm(batch_size, device=obs.device)
+        for start in range(0, batch_size, minibatch_size):
+            mb = perm[start:start + minibatch_size]
+            _, new_logp, entropy, new_value = model.get_action_and_value(obs_transform(obs[mb]), actions[mb])
+            log_ratio = new_logp - logprobs[mb]
+            ratio = log_ratio.exp()
+            with torch.no_grad():
+                approx_kl = ((ratio - 1) - log_ratio).mean()
+                clipfracs.append(((ratio - 1.0).abs() > hp.clip_coef).float().mean().item())
+
+            mb_adv = advantages[mb]
+            if hp.norm_adv:
+                mb_adv = (mb_adv - mb_adv.mean()) / (mb_adv.std() + 1e-8)
+            pg_loss = torch.max(-mb_adv * ratio,
+                                -mb_adv * torch.clamp(ratio, 1 - hp.clip_coef, 1 + hp.clip_coef)).mean()
+
+            if hp.clip_vloss:
+                v_clipped = values[mb] + torch.clamp(new_value - values[mb], -hp.clip_coef, hp.clip_coef)
+                v_loss = 0.5 * torch.max((new_value - returns[mb]) ** 2, (v_clipped - returns[mb]) ** 2).mean()
+            else:
+                v_loss = 0.5 * ((new_value - returns[mb]) ** 2).mean()
+
+            loss = pg_loss - hp.ent_coef * entropy.mean() + hp.vf_coef * v_loss
+            optimizer.zero_grad()
+            loss.backward()
+            nn.utils.clip_grad_norm_(model.parameters(), hp.max_grad_norm)
+            optimizer.step()
+
+    return {"pg_loss": round(pg_loss.item(), 5), "v_loss": round(v_loss.item(), 5),
+            "entropy": round(entropy.mean().item(), 4), "approx_kl": round(approx_kl.item(), 5),
+            "clipfrac": round(float(np.mean(clipfracs)), 4)}

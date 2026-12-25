@@ -6,7 +6,7 @@ EditorBuildSettings:
   serializedVersion: 2
   m_Scenes:
   - enabled: 1
-    path: Assets/Experiments/exp00001_hello_world/Scenes/HelloWorld.unity
-    guid: 9500612b73e3ddd4b8613b675cba39f4
+    path: Assets/Experiments/exp00002_fps_targets/Scenes/FpsTargets.unity
+    guid: e286ea646e4282643a2e17780f685347
   m_configObjects:
     com.unity.dt.app-ui: {fileID: 11400000, guid: 1b1c20d82303e4b5781c3ef50ac1449f, type: 2}

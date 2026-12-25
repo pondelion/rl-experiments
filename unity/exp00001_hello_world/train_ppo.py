@@ -23,17 +23,19 @@ import json
 import sys
 import time
 from dataclasses import asdict, dataclass
-from datetime import datetime
 from pathlib import Path
 
 import gymnasium as gym
 import numpy as np
 import torch
-from torch import nn, optim
+from torch import optim
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from lib_common.ppo import ActorCritic, export_onnx  # noqa: E402
-from lib_common.unity_env import make_vec_env  # noqa: E402
+from lib_common.algorithms.ppo import PPOHyperParams, compute_gae, ppo_update  # noqa: E402
+from lib_common.envs.unity_gym import make_vec_env  # noqa: E402
+from lib_common.export.mlagents_onnx import export_continuous  # noqa: E402
+from lib_common.models.mlp_actor_critic import ActorCritic  # noqa: E402
+from lib_common.run_log import log  # noqa: E402
 
 EXP_DIR = Path(__file__).resolve().parent
 DEFAULT_BUILD = EXP_DIR.parent / "builds/exp00001/linux/HelloWorld.x86_64"
@@ -70,14 +72,6 @@ class Config:
     final_test_episodes: int = 200  # 最後に best の重みで測る test のエピソード数
     seed: int = 1
     torch_threads: int = 4
-
-
-def log(path: Path, record: dict) -> None:
-    """1 行 1 記録の JSON(壁時計の時刻つき)で追記し、画面にも出す。"""
-    record = {"time": datetime.now().isoformat(timespec="seconds"), **record}
-    with path.open("a") as f:
-        f.write(json.dumps(record, ensure_ascii=False) + "\n")
-    print(json.dumps(record, ensure_ascii=False), flush=True)
 
 
 @torch.no_grad()
@@ -139,8 +133,8 @@ def main() -> None:
     model = ActorCritic(obs_dim, act_dim, cfg.hidden).to(device)
     optimizer = optim.Adam(model.parameters(), lr=cfg.lr, eps=1e-5)
 
+    hp = PPOHyperParams(**{k: getattr(cfg, k) for k in PPOHyperParams.__dataclass_fields__})
     batch_size = cfg.num_envs * cfg.num_steps
-    minibatch_size = batch_size // cfg.num_minibatches
     num_updates = cfg.total_steps // batch_size
 
     # 1 回の収集分の記録。形 (num_steps, num_envs, ...)
@@ -193,63 +187,21 @@ def main() -> None:
         # ---- GAE で優位度と目標の価値を求める ----
         with torch.no_grad():
             next_value = model.get_value(next_obs)
-            advantages = torch.zeros_like(rew_buf)
-            last_gae = torch.zeros(cfg.num_envs)
-            for t in reversed(range(cfg.num_steps)):
-                if t == cfg.num_steps - 1:
-                    next_nonterminal, next_values = 1.0 - next_done, next_value
-                else:
-                    next_nonterminal, next_values = 1.0 - done_buf[t + 1], val_buf[t + 1]
-                delta = rew_buf[t] + cfg.gamma * next_values * next_nonterminal - val_buf[t]
-                last_gae = delta + cfg.gamma * cfg.gae_lambda * next_nonterminal * last_gae
-                advantages[t] = last_gae
-            returns = advantages + val_buf
+        advantages, returns = compute_gae(rew_buf, val_buf, done_buf, next_value, next_done,
+                                          cfg.gamma, cfg.gae_lambda)
         seconds_collect = time.time() - t_collect
 
         # ---- 更新: 集めたデータを update_epochs 回、ミニバッチに分けて使う ----
-        b_obs = obs_buf.reshape(batch_size, obs_dim)
-        b_act = act_buf.reshape(batch_size, act_dim)
-        b_logp = logp_buf.reshape(batch_size)
-        b_adv = advantages.reshape(batch_size)
-        b_ret = returns.reshape(batch_size)
-        b_val = val_buf.reshape(batch_size)
-        clipfracs = []
-        for _ in range(cfg.update_epochs):
-            perm = torch.randperm(batch_size)
-            for start in range(0, batch_size, minibatch_size):
-                mb = perm[start:start + minibatch_size]
-                _, new_logp, entropy, new_value = model.get_action_and_value(b_obs[mb], b_act[mb])
-                log_ratio = new_logp - b_logp[mb]
-                ratio = log_ratio.exp()
-                with torch.no_grad():
-                    approx_kl = ((ratio - 1) - log_ratio).mean()
-                    clipfracs.append(((ratio - 1.0).abs() > cfg.clip_coef).float().mean().item())
-
-                mb_adv = b_adv[mb]
-                if cfg.norm_adv:
-                    mb_adv = (mb_adv - mb_adv.mean()) / (mb_adv.std() + 1e-8)
-                pg_loss = torch.max(-mb_adv * ratio,
-                                    -mb_adv * torch.clamp(ratio, 1 - cfg.clip_coef, 1 + cfg.clip_coef)).mean()
-
-                if cfg.clip_vloss:
-                    v_clipped = b_val[mb] + torch.clamp(new_value - b_val[mb], -cfg.clip_coef, cfg.clip_coef)
-                    v_loss = 0.5 * torch.max((new_value - b_ret[mb]) ** 2, (v_clipped - b_ret[mb]) ** 2).mean()
-                else:
-                    v_loss = 0.5 * ((new_value - b_ret[mb]) ** 2).mean()
-
-                loss = pg_loss - cfg.ent_coef * entropy.mean() + cfg.vf_coef * v_loss
-                optimizer.zero_grad()
-                loss.backward()
-                nn.utils.clip_grad_norm_(model.parameters(), cfg.max_grad_norm)
-                optimizer.step()
+        stats = ppo_update(model, optimizer, hp,
+                           obs_buf.reshape(batch_size, obs_dim), act_buf.reshape(batch_size, act_dim),
+                           logp_buf.reshape(batch_size), advantages.reshape(batch_size),
+                           returns.reshape(batch_size), val_buf.reshape(batch_size))
 
         record = {
             "event": "train", "update": update, "global_step": global_step,
             "train_return": round(float(np.mean(recent_returns)), 4) if recent_returns else None,
             "train_episodes": len(recent_returns),
-            "pg_loss": round(pg_loss.item(), 5), "v_loss": round(v_loss.item(), 5),
-            "entropy": round(entropy.mean().item(), 4), "approx_kl": round(approx_kl.item(), 5),
-            "clipfrac": round(float(np.mean(clipfracs)), 4),
+            **stats,
             "lr": optimizer.param_groups[0]["lr"],
             "seconds_collect": round(seconds_collect, 2),
             "steps_per_sec": round(global_step / (time.time() - t_start)),
@@ -275,7 +227,7 @@ def main() -> None:
     # ---- 最後に best の重みで test を測り、ONNX に書き出す ----
     model.load_state_dict(torch.load(run_dir / "best.pt"))
     final = evaluate(model, test_envs, cfg.final_test_episodes, TEST_SEED)
-    export_onnx(model, obs_dim, str(run_dir / "policy_best.onnx"))
+    export_continuous(model, obs_dim, str(run_dir / "policy_best.onnx"))
     log(log_path, {"event": "final_test", "checkpoint": "best",
                    "best_val": {"success_rate": best_val[0], "length": -best_val[1]},
                    "test": final, "minutes": round((time.time() - t0) / 60, 1)})
