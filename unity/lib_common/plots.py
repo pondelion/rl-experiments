@@ -102,8 +102,8 @@ def plot_training_curves(log_path: Path, out_path: Path, train_ylabel: str, pane
     plt.close(fig)
 
 
-# 条件を比べる図の色(既定の配色の 1〜4 番目。この順なら色覚の違いがあっても見分けやすい。凡例も付ける)
-CONDITION_COLORS = ["#257de0", "#f47230", "#00b894", "#f2a600"]
+# 条件を比べる図の色(既定の配色の 1〜5 番目。この順なら色覚の違いがあっても見分けやすい。凡例も付ける)
+CONDITION_COLORS = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac"]
 
 
 def plot_condition_comparison(runs: dict[str, list[Path]], out_path: Path, train_ylabel: str,
@@ -113,7 +113,7 @@ def plot_condition_comparison(runs: dict[str, list[Path]], out_path: Path, train
     条件は色で分け、同じ条件の seed は同じ色の線にする。
 
     Args:
-        runs: 条件の名前 → その条件の run の学習の記録(log.jsonl)の一覧。並びの順に色を割り当てる(4 つまで)。
+        runs: 条件の名前 → その条件の run の学習の記録(log.jsonl)の一覧。並びの順に色を割り当てる(5 つまで)。
         out_path: 保存先の PNG。
         train_ylabel: 学習中の報酬の縦軸の名前。
         panels: 評価の指標の図。

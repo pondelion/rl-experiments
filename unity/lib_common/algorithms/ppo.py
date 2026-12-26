@@ -133,6 +133,15 @@ def ppo_update_recurrent(model: nn.Module, optimizer: torch.optim.Optimizer, hp:
     return {**stats, "clipfrac": round(float(np.mean(clipfracs)), 4)}
 
 
+def _value_loss(new_value: torch.Tensor, old_values: torch.Tensor, returns: torch.Tensor,
+                clip_coef: float, clip: bool) -> torch.Tensor:
+    """価値の損失。clip なら、収集のときの価値から clip_coef より離れた分を使わない側と比べて大きい方をとる。"""
+    if clip:
+        v_clipped = old_values + torch.clamp(new_value - old_values, -clip_coef, clip_coef)
+        return 0.5 * torch.max((new_value - returns) ** 2, (v_clipped - returns) ** 2).mean()
+    return 0.5 * ((new_value - returns) ** 2).mean()
+
+
 def _minibatch_step(model: nn.Module, optimizer: torch.optim.Optimizer, hp: PPOHyperParams,
                     new_logp: torch.Tensor, entropy: torch.Tensor, new_value: torch.Tensor,
                     old_logp: torch.Tensor, advantages: torch.Tensor, returns: torch.Tensor,
@@ -149,11 +158,13 @@ def _minibatch_step(model: nn.Module, optimizer: torch.optim.Optimizer, hp: PPOH
     pg_loss = torch.max(-advantages * ratio,
                         -advantages * torch.clamp(ratio, 1 - hp.clip_coef, 1 + hp.clip_coef)).mean()
 
-    if hp.clip_vloss:
-        v_clipped = old_values + torch.clamp(new_value - old_values, -hp.clip_coef, hp.clip_coef)
-        v_loss = 0.5 * torch.max((new_value - returns) ** 2, (v_clipped - returns) ** 2).mean()
+    if new_value.dim() == 2:
+        # 価値が外発・内発の 2 つ(RND): CleanRL の ppo_rnd_envpool と同じく、外発は設定どおり(クリップあり)、
+        # 内発はクリップなしで、2 つの損失を足す
+        v_loss = (_value_loss(new_value[:, 0], old_values[:, 0], returns[:, 0], hp.clip_coef, hp.clip_vloss)
+                  + _value_loss(new_value[:, 1], old_values[:, 1], returns[:, 1], hp.clip_coef, False))
     else:
-        v_loss = 0.5 * ((new_value - returns) ** 2).mean()
+        v_loss = _value_loss(new_value, old_values, returns, hp.clip_coef, hp.clip_vloss)
 
     loss = pg_loss - hp.ent_coef * entropy.mean() + hp.vf_coef * v_loss
     optimizer.zero_grad()

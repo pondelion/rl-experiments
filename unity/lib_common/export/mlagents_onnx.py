@@ -129,13 +129,19 @@ def export_continuous(model: ActorCritic, obs_dim: int, path: str) -> None:
 
 
 def export_discrete(model: MultiDiscreteActorCritic, image_size: int, path: str) -> None:
-    """画像の観測・複数の離散の枝の行動の方策を書き出す(CPU で、推論のふるまいで)。
+    """画像(または数値)の観測・複数の離散の枝の行動の方策を書き出す(CPU で、推論のふるまいで)。
+
+    encoder が MlpEncoder(数値の観測)なら obs_0 は (B, obs_dim) になり、image_size は使わない。
 
     画像を重ねる方策は obs_0 が (B, 3 * 枚数, H, W) になる。LSTM を持つ方策は recurrent_in・recurrent_out が加わる。
     """
     recurrent = isinstance(model, RecurrentMultiDiscreteActorCritic)
     wrapper = (RecurrentDiscretePolicyExport if recurrent else DiscretePolicyExport)(model).cpu().eval()
-    inputs = (torch.rand(1, model.encoder.in_chans, image_size, image_size), torch.ones(1, sum(model.branches)))
+    if hasattr(model.encoder, "obs_dim"):  # 数値の観測(MlpEncoder)。obs_0 は (B, obs_dim)、image_size は使わない
+        obs = torch.zeros(1, model.encoder.obs_dim)
+    else:
+        obs = torch.rand(1, model.encoder.in_chans, image_size, image_size)
+    inputs = (obs, torch.ones(1, sum(model.branches)))
     input_names = ["obs_0", "action_masks"]
     output_names = ["version_number", "memory_size", "discrete_actions",
                     "discrete_action_output_shape", "deterministic_discrete_actions"]

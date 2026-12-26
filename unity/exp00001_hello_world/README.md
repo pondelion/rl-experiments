@@ -2,6 +2,8 @@
 
 簡単な場面で学習し、Hugging Face に上げ、GitHub Pages で動かすまでの流れを一通り通す。
 
+[![デモの画面(床の上の青い球と、橙の箱)](../../site/thumbs/unity_exp00001.jpg)](https://pondelion.github.io/rl-experiments/#unity/exp00001)
+
 ## 何を作るか
 
 床の上の球(エージェント)が、毎回ランダムな位置に置かれる箱(目標)まで転がって行く場面。

@@ -64,3 +64,31 @@ class ActorCritic(nn.Module):
         if action is None:
             action = dist.sample()
         return action, dist.log_prob(action).sum(-1), dist.entropy().sum(-1), self.critic(x).squeeze(-1)
+
+
+class MlpEncoder(nn.Module):
+    """数値の観測を特徴ベクトルにする部分(観測の正規化 + 全結合 2 層)。
+
+    vision_actor_critic の MultiDiscreteActorCritic・RecurrentMultiDiscreteActorCritic の encoder として、
+    画像の TimmEncoder の代わりに使える(どちらも out_dim を持ち、(B, 入力) → (B, out_dim) を返す)。
+    観測の正規化の平均・分散はネットワークの中に持つので、ONNX に一緒に入る。
+
+    Args:
+        obs_dim: 観測の次元数。
+        hidden: 1 層目の幅。
+        out_dim: 出力の特徴の次元数。
+    """
+
+    def __init__(self, obs_dim: int, hidden: int = 256, out_dim: int = 256) -> None:
+        super().__init__()
+        self.obs_dim = obs_dim
+        self.out_dim = out_dim
+        self.obs_rms = RunningMeanStd((obs_dim,))
+        self.net = nn.Sequential(
+            layer_init(nn.Linear(obs_dim, hidden)), nn.ReLU(),
+            layer_init(nn.Linear(hidden, out_dim)), nn.ReLU(),
+        )
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        """生の観測 (B, obs_dim) → 特徴 (B, out_dim)。"""
+        return self.net(self.obs_rms(x))

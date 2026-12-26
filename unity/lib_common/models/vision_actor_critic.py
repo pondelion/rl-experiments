@@ -182,9 +182,13 @@ class RecurrentMultiDiscreteActorCritic(MultiDiscreteActorCritic):
         done = done.reshape(-1, batch)  # (T * B,) → (T, B)
         outputs = []
         h, c = state
-        for feat_t, done_t in zip(feat, done):
-            keep = (1.0 - done_t).view(1, -1, 1)  # エピソードの始めの環境だけ状態を 0 にする
-            out, (h, c) = self.lstm(feat_t.unsqueeze(0), (keep * h, keep * c))
+        # どの環境もエピソードの始めにならない時刻の続きは、LSTM に 1 回でまとめて通す(1 時刻ずつ通すのと同じ結果で速い)。
+        # 区切りは、いずれかの環境がエピソードの始めになる時刻
+        starts = torch.nonzero(done.any(dim=1)).flatten().tolist()
+        bounds = sorted(set([0] + starts + [len(feat)]))
+        for t0, t1 in zip(bounds[:-1], bounds[1:]):
+            keep = (1.0 - done[t0]).view(1, -1, 1)  # エピソードの始めの環境だけ状態を 0 にする
+            out, (h, c) = self.lstm(feat[t0:t1], (keep * h, keep * c))
             outputs.append(out)
         return torch.cat(outputs).flatten(0, 1), (h, c)  # (T, B, hidden) → (T * B, hidden)
 

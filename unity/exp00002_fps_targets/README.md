@@ -4,6 +4,8 @@
 画像を入力にする強化学習を、timm の軽い画像モデル + 独自の PPO で学習し、方策を 8 ビットに量子化して小さくしてから、
 ブラウザ(GitHub Pages)で動かす。
 
+[![デモの画面(左が一人称視点、右が部屋の俯瞰とミニマップ)](../../site/thumbs/unity_exp00002.jpg)](https://pondelion.github.io/rl-experiments/#unity/exp00002)
+
 ## 何を作るか
 
 16 m × 16 m の部屋に、柱 3 本と的 3 つ。的に当てると、その的は別の場所に出直す。
