@@ -1,5 +1,6 @@
 using Unity.MLAgents;
 using Unity.MLAgents.Actuators;
+using Unity.MLAgents.Sensors;
 using UnityEngine;
 
 /// <summary>
@@ -58,6 +59,20 @@ public class FpsAgent : Agent
 
     CharacterController controller;
     float cooldownLeft;
+
+    /// <summary>
+    /// 起動の引数 -frameStack N があれば、カメラの画像を直近 N 枚重ねて観測にする(exp00003 の記憶の比較)。
+    /// 重ねる処理は ML-Agents の StackingSensor が行う(古い順にチャンネルの方向に並べ、エピソードの始めは 0 で埋める)。
+    /// センサーは Agent の OnEnable で作られるので、その前(Awake)に枚数を決める。
+    /// </summary>
+    protected override void Awake()
+    {
+        var args = System.Environment.GetCommandLineArgs();
+        var i = System.Array.IndexOf(args, "-frameStack");
+        if (i >= 0 && i + 1 < args.Length)
+            GetComponent<CameraSensorComponent>().ObservationStacks = int.Parse(args[i + 1]);
+        base.Awake();
+    }
 
     public override void Initialize()
     {

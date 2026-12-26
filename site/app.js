@@ -38,6 +38,21 @@ function renderSeries(series) {
     `<p class="links"><a href="${state.manifest.repo_url}/tree/main/${series.dir}">README(GitHub)</a></p>` + expCards(series);
 }
 
+// 方策の切り替えのボタン。group(例: 学習したモデル / 手動)ごとに 1 行にまとめ、detail(成績など)を小さく添える。
+// group がなければ「動かし方」の 1 行にする
+function policyButtons(policies) {
+  const groups = [];
+  policies.forEach((p, i) => {
+    const name = p.group || "動かし方";
+    let g = groups.find((x) => x.name === name);
+    if (!g) groups.push((g = { name, items: [] }));
+    g.items.push(`<button class="policy${i === 0 ? " active" : ""}" data-policy="${esc(p.id)}" disabled>` +
+      `${esc(p.label)}${p.detail ? `<span class="detail">${esc(p.detail)}</span>` : ""}</button>`);
+  });
+  return groups.map((g) => `<div class="row policies"><span class="muted small group">${esc(g.name)}:</span>` +
+    g.items.join("") + `</div>`).join("");
+}
+
 // 2 列の表(項目・内容)
 function kvTable(rows) {
   return `<div class="table-wrap"><table><tbody>` +
@@ -62,9 +77,7 @@ function renderExp(series, exp) {
       `"><canvas id="unity-canvas" tabindex="-1"></canvas>` +
       `<div class="overlay"><button id="unity-start" class="primary">読み込んで動かす(${u.size_mb} MB)</button>` +
       `<div class="progress" hidden><div class="bar"></div></div><p id="unity-status" class="muted small"></p></div></div>` +
-      (u.policies ? `<div class="row policies"><span class="muted small">動かし方:</span>` +
-        u.policies.map((p, i) => `<button class="policy${i === 0 ? " active" : ""}" data-policy="${esc(p.id)}" disabled>` +
-          `${esc(p.label)}</button>`).join("") + `</div>` : "") +
+      (u.policies ? policyButtons(u.policies) : "") +
       `<div class="row"><button id="unity-fullscreen" disabled>全画面</button>` +
       `<span class="muted small">Unity の Web 向けのビルドと方策(ONNX)は Hugging Face から読み込みます。</span></div>` +
       `</section>` : "") +

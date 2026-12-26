@@ -3,8 +3,9 @@
 入出力の名前・形・順番は、ML-Agents の公式の書き出し(mlagents/trainers/torch_entities/networks.py と
 action_model.py)と同じにする。出力は次の順:
 - version_number: モデルの形式の番号。ML-Agents 2.0 以降の形式は 3
-- memory_size: 再帰(LSTM)の記憶の大きさ。使わないので 0
+- memory_size: 再帰(LSTM)の記憶の大きさ。使わないなら 0
 - 行動(連続値なら continuous_*、離散なら discrete_*):分布から選んだ行動、行動の形、最も確からしい行動
+- (LSTM を持つときだけ)recurrent_out: 次の記憶
 
 Unity の Agent は、BehaviorParameters の「Deterministic Inference」の設定で、分布から選んだ行動と
 最も確からしい行動のどちらを使うかを選ぶ。
@@ -16,7 +17,7 @@ import torch
 from torch import nn
 
 from ..models.mlp_actor_critic import ActorCritic
-from ..models.vision_actor_critic import MultiDiscreteActorCritic
+from ..models.vision_actor_critic import MultiDiscreteActorCritic, RecurrentMultiDiscreteActorCritic
 
 MODEL_EXPORT_VERSION = 3
 
@@ -66,7 +67,11 @@ class DiscretePolicyExport(nn.Module):
         self.register_buffer("discrete_shape", torch.tensor([model.branches], dtype=torch.float32))
 
     def forward(self, obs_0: torch.Tensor, action_masks: torch.Tensor):
-        hidden = self.model.encoder(obs_0)
+        sampled, greedy = self.actions(self.model.encoder(obs_0), action_masks)
+        return self.version_number, self.memory_size, sampled, self.discrete_shape, greedy
+
+    def actions(self, hidden: torch.Tensor, action_masks: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
+        """特徴 (B, D) から、分布から選んだ行動と最も確率が高い行動(どちらも (B, 枝の数))。"""
         masks = torch.split(action_masks, self.model.branches, dim=-1)
         sampled, greedy = [], []
         for logits, mask in zip(self.model.branch_logits(hidden), masks):
@@ -75,8 +80,37 @@ class DiscretePolicyExport(nn.Module):
             probs = probs / probs.sum(-1, keepdim=True)
             sampled.append(torch.multinomial(probs, 1))
             greedy.append(torch.argmax(probs, dim=-1, keepdim=True))
-        return (self.version_number, self.memory_size, torch.cat(sampled, dim=1),
-                self.discrete_shape, torch.cat(greedy, dim=1))
+        return torch.cat(sampled, dim=1), torch.cat(greedy, dim=1)
+
+
+class RecurrentDiscretePolicyExport(DiscretePolicyExport):
+    """RecurrentMultiDiscreteActorCritic(LSTM を持つ方策)を ML-Agents の形に包む。
+
+    ML-Agents の記憶の受け渡し(公式の LSTM の書き出しと同じ形):
+    - 入力 recurrent_in (B, 1, 2 * hidden): 前の判断の後の LSTM の状態 h と c を最後の次元でつないだもの。
+      Unity の Agent がエージェントごとに持ち、エピソードの始めは 0 にして渡す
+    - 出力 recurrent_out (B, 1, 2 * hidden): 次の状態。memory_size は 2 * hidden
+    LSTM の 1 ステップは行列の掛け算と活性化で書く(nn.LSTM と同じ計算。ONNX の LSTM の演算に頼らず、
+    重みが全結合の扱いになって Unity の量子化の対象にもなる)。
+    """
+
+    def __init__(self, model: RecurrentMultiDiscreteActorCritic) -> None:
+        super().__init__(model)
+        self.memory_size.fill_(2 * model.hidden)
+
+    def forward(self, obs_0: torch.Tensor, action_masks: torch.Tensor, recurrent_in: torch.Tensor):
+        hidden = self.model.hidden
+        h, c = recurrent_in[:, 0, :hidden], recurrent_in[:, 0, hidden:]  # (B, 1, 2 * hidden) → (B, hidden) が 2 つ
+        lstm = self.model.lstm
+        # nn.LSTM のゲートの順は 入力 i・忘却 f・候補 g・出力 o
+        gates = (self.model.encoder(obs_0) @ lstm.weight_ih_l0.T + lstm.bias_ih_l0
+                 + h @ lstm.weight_hh_l0.T + lstm.bias_hh_l0)
+        i, f, g, o = gates.chunk(4, dim=-1)
+        c = torch.sigmoid(f) * c + torch.sigmoid(i) * torch.tanh(g)
+        h = torch.sigmoid(o) * torch.tanh(c)
+        sampled, greedy = self.actions(h, action_masks)
+        recurrent_out = torch.cat([h, c], dim=-1).unsqueeze(1)  # (B, 2 * hidden) → (B, 1, 2 * hidden)
+        return self.version_number, self.memory_size, sampled, self.discrete_shape, greedy, recurrent_out
 
 
 def export_continuous(model: ActorCritic, obs_dim: int, path: str) -> None:
@@ -95,17 +129,28 @@ def export_continuous(model: ActorCritic, obs_dim: int, path: str) -> None:
 
 
 def export_discrete(model: MultiDiscreteActorCritic, image_size: int, path: str) -> None:
-    """画像の観測・複数の離散の枝の行動の方策を書き出す(CPU で、推論のふるまいで)。"""
-    wrapper = DiscretePolicyExport(model).cpu().eval()
-    obs = torch.rand(1, 3, image_size, image_size)
-    masks = torch.ones(1, sum(model.branches))
+    """画像の観測・複数の離散の枝の行動の方策を書き出す(CPU で、推論のふるまいで)。
+
+    画像を重ねる方策は obs_0 が (B, 3 * 枚数, H, W) になる。LSTM を持つ方策は recurrent_in・recurrent_out が加わる。
+    """
+    recurrent = isinstance(model, RecurrentMultiDiscreteActorCritic)
+    wrapper = (RecurrentDiscretePolicyExport if recurrent else DiscretePolicyExport)(model).cpu().eval()
+    inputs = (torch.rand(1, model.encoder.in_chans, image_size, image_size), torch.ones(1, sum(model.branches)))
+    input_names = ["obs_0", "action_masks"]
+    output_names = ["version_number", "memory_size", "discrete_actions",
+                    "discrete_action_output_shape", "deterministic_discrete_actions"]
+    dynamic_axes = {"obs_0": {0: "batch"}, "action_masks": {0: "batch"},
+                    "discrete_actions": {0: "batch"}, "deterministic_discrete_actions": {0: "batch"}}
+    if recurrent:
+        inputs += (torch.zeros(1, 1, 2 * model.hidden),)
+        input_names.append("recurrent_in")
+        output_names.append("recurrent_out")
+        dynamic_axes.update({"recurrent_in": {0: "batch"}, "recurrent_out": {0: "batch"}})
     torch.onnx.export(
-        wrapper, (obs, masks), path,
-        input_names=["obs_0", "action_masks"],
-        output_names=["version_number", "memory_size", "discrete_actions",
-                      "discrete_action_output_shape", "deterministic_discrete_actions"],
-        dynamic_axes={"obs_0": {0: "batch"}, "action_masks": {0: "batch"},
-                      "discrete_actions": {0: "batch"}, "deterministic_discrete_actions": {0: "batch"}},
+        wrapper, inputs, path,
+        input_names=input_names,
+        output_names=output_names,
+        dynamic_axes=dynamic_axes,
         opset_version=15,  # Inference Engine の資料が勧める 15 以上(対応は 7〜25)
         dynamo=False,
     )

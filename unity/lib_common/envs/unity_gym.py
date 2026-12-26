@@ -47,6 +47,7 @@ def make_unity_env(
     time_scale: float = 20.0,
     graphics: bool = False,
     uint8_visual: bool = False,
+    extra_args: tuple[str, ...] = (),
 ) -> gym.Env:
     """Unity の実行ファイルを 1 つ起動し、gymnasium の環境として返す。
 
@@ -59,6 +60,7 @@ def make_unity_env(
         graphics: カメラの画像を観測に使うとき True。窓は出さず(-batchmode)、GPU で画像だけ描く。
             False なら描画そのものを止める(-nographics。観測が数値だけのとき)。
         uint8_visual: 画像の観測を 0〜255 の uint8 で受け取る(プロセスの間で送る量を 1/4 にする)。
+        extra_args: Unity の実行ファイルに渡す引数(例: ("-frameStack", "4"))。
 
     Returns:
         1 体のエージェントを持つ gymnasium の環境。
@@ -66,12 +68,13 @@ def make_unity_env(
     if build_path.endswith(".exe"):
         build_path = windows_launcher(build_path)
     engine = EngineConfigurationChannel()
+    args = (["-batchmode"] if graphics else []) + list(extra_args)
     unity_env = UnityEnvironment(
         file_name=build_path,
         worker_id=worker_id,
         seed=seed,
         no_graphics=not graphics,
-        additional_args=["-batchmode"] if graphics else None,
+        additional_args=args or None,
         side_channels=[engine],
     )
     engine.set_configuration_parameters(time_scale=time_scale)
@@ -86,6 +89,7 @@ def make_vec_env(
     time_scale: float = 20.0,
     graphics: bool = False,
     uint8_visual: bool = False,
+    extra_args: tuple[str, ...] = (),
 ) -> AsyncVectorEnv:
     """Unity の実行ファイルを num_envs 個、別々のプロセスで起動して並列の環境にする。
 
@@ -101,6 +105,7 @@ def make_vec_env(
         time_scale: Unity の中の時間の進み方の倍率。
         graphics: カメラの画像を観測に使うとき True(make_unity_env と同じ)。
         uint8_visual: 画像の観測を uint8 で受け取る(make_unity_env と同じ)。
+        extra_args: Unity の実行ファイルに渡す引数(make_unity_env と同じ)。
 
     Returns:
         num_envs 個の環境をまとめた gymnasium の並列の環境。
@@ -109,7 +114,7 @@ def make_vec_env(
         build_path = windows_launcher(build_path)  # 子のプロセスを作る前に 1 回だけ作る
     fns = [
         (lambda i=i: make_unity_env(build_path, base_worker_id + i, seed + i, time_scale,
-                                    graphics, uint8_visual))
+                                    graphics, uint8_visual, extra_args))
         for i in range(num_envs)
     ]
     return AsyncVectorEnv(fns, autoreset_mode=AutoresetMode.SAME_STEP)

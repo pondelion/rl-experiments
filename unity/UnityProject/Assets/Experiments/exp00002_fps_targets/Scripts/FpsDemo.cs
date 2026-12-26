@@ -16,6 +16,7 @@ using UnityEngine;
 ///
 /// 方策の切り替え: ページの JS から SendMessage("Demo", "SetPolicy", "名前") で呼ぶ。
 /// 名前は Models に入れたモデルの名前か "human"(キーボードで人が操作する)。
+/// 画面の中のボタンと数字キー(1, 2, ...)でも切り替えられる。
 ///
 /// Unity の中だけでの評価(バッチモードの Windows のビルドで使う):
 ///   -policy 名前 -evalEpisodes 回数 -evalSeed 種 -evalOut 結果の JSON のパス
@@ -38,6 +39,18 @@ public class FpsDemo : MonoBehaviour
     /// <summary>撃った弾の線。</summary>
     public LineRenderer ShotLine;
 
+    /// <summary>
+    /// 方策ごとの、カメラの画像を重ねる枚数(exp00003 のフレームの重ね合わせ)。空なら全部 1 枚。
+    /// LSTM の記憶は ML-Agents が方策の ONNX の memory_size を見て自動で持つので、ここでは要らない。
+    /// </summary>
+    public int[] ModelFrameStacks = new int[0];
+
+    /// <summary>
+    /// 画面の中のボタンに出す、方策ごとの表示名と成績の短い説明(英語。Web 向けのビルドに日本語のフォントがないため)。
+    /// 空なら ModelNames の名前だけを出す。
+    /// </summary>
+    public string[] ModelLabels = new string[0], ModelDetails = new string[0];
+
     /// <summary>切り替えて使える方策と、その名前(ページのボタンの名前と同じ)。</summary>
     public ModelAsset[] Models;
     public string[] ModelNames;
@@ -48,6 +61,7 @@ public class FpsDemo : MonoBehaviour
     BehaviorParameters behavior;
     RenderTexture previewTexture;
     string policyName = "";
+    float smoothedFrameSeconds = 1f / 60f;
 
     // 評価
     int evalEpisodes, evalSeed, episodeIndex = -1;
@@ -109,6 +123,17 @@ public class FpsDemo : MonoBehaviour
         {
             Debug.LogError($"[FpsDemo] unknown policy {name}");
             return;
+        }
+        // 重ねる枚数が変わるときは、Agent を一度止めてセンサーを作り直す(止めるとエピソードも始めからになる)
+        var stacks = index < ModelFrameStacks.Length ? ModelFrameStacks[index] : 1;
+        var sensor = Agent.GetComponent<Unity.MLAgents.Sensors.CameraSensorComponent>();
+        if (sensor.ObservationStacks != stacks)
+        {
+            // 作り直すときに前の方策(入力の形が違う)を読み込まないよう、いったん人の操作にしておく
+            behavior.BehaviorType = BehaviorType.HeuristicOnly;
+            Agent.enabled = false;
+            sensor.ObservationStacks = stacks;
+            Agent.enabled = true;
         }
         behavior.DeterministicInference = true; // 評価と同じく、確率が最も高い行動を選ぶ
         // 先にモデルを渡す(モデルがないまま InferenceOnly にすると、ML-Agents が例外を出す)
@@ -188,6 +213,9 @@ public class FpsDemo : MonoBehaviour
 
     void LateUpdate()
     {
+        // 画面の描画の速さ(1 秒あたりのフレーム数)の表示用。1 フレームの時間をならして、数字のちらつきを抑える
+        smoothedFrameSeconds = Mathf.Lerp(smoothedFrameSeconds, Time.unscaledDeltaTime, 0.05f);
+
         // 一人称視点・84 x 84 の画像のカメラを、目のカメラに合わせる
         var eye = Agent.EyeCamera.transform;
         foreach (var c in new[] { FirstPersonView, ObservationPreview })
@@ -236,14 +264,69 @@ public class FpsDemo : MonoBehaviour
         var cy = h / 2f;
         Label(new Rect(cx - 10, cy - style.fontSize * 0.8f, 20, style.fontSize * 1.6f), "+", style, shadow);
 
-        var info = $"policy: {policyName}   hits: {Agent.Hits}   shots: {Agent.Shots}   " +
-                   $"time: {Agent.StepCount * Time.fixedDeltaTime:F0}/{Agent.MaxStep * Time.fixedDeltaTime:F0}s";
+        var info = $"{(policyName == "human" ? "manual" : "model")}: {DisplayName(policyName)}   hits: {Agent.Hits}   shots: {Agent.Shots}   " +
+                   $"time: {Agent.StepCount * Time.fixedDeltaTime:F0}/{Agent.MaxStep * Time.fixedDeltaTime:F0}s   " +
+                   $"render: {1f / Mathf.Max(smoothedFrameSeconds, 1e-4f):F0} fps";
         Label(new Rect(8, 6, w / 2f, style.fontSize * 1.6f), "first-person view", style, shadow);
         Label(new Rect(8, 6 + style.fontSize * 1.6f, w, style.fontSize * 1.6f), info, style, shadow);
         Label(new Rect(w / 2f + 8, 6, w / 2f, style.fontSize * 1.6f), "overhead view", style, shadow);
         if (policyName == "human")
             Label(new Rect(w / 2f + 8, h - style.fontSize * 2f, w / 2f, style.fontSize * 1.6f),
                   "W/S/A/D move, arrows turn (Shift: fast), Space shoot", style, shadow);
+
+        // 方策の切り替えのボタン(右半分の下。数字キー 1, 2, ... でも選べる)。
+        // 「学習したモデル」と「手動」を分けて並べ、モデルのボタンには表示名と成績を 2 行で出す
+        var names = PolicyChoices();
+        var groupWidth = style.fontSize * 4.5f;
+        var gap = 6f;
+        var bw = Mathf.Max(60f, (w / 2f - 16 - 2 * groupWidth - gap * (names.Length + 1)) / Mathf.Max(names.Length, 1));
+        var bh = style.fontSize * 2.9f;
+        var y = h - style.fontSize * 2.4f - bh - 6;
+        var buttonStyle = new GUIStyle(GUI.skin.button) { fontSize = Mathf.Max(10, style.fontSize * 4 / 5) };
+        var x = w / 2f + 8;
+        Label(new Rect(x, y + bh / 2 - style.fontSize, groupWidth, style.fontSize * 2), "Model:", style, shadow);
+        x += groupWidth;
+        for (var i = 0; i < names.Length; i++)
+        {
+            if (names[i] == "human")
+            {
+                x += gap * 2;
+                Label(new Rect(x, y + bh / 2 - style.fontSize, groupWidth, style.fontSize * 2), "Manual:", style, shadow);
+                x += groupWidth;
+            }
+            var label = $"{(names[i] == policyName ? "> " : "")}{i + 1}  {DisplayName(names[i])}";
+            var index = System.Array.IndexOf(ModelNames, names[i]);
+            if (index >= 0 && index < ModelDetails.Length) label += "\n" + ModelDetails[index];
+            if (GUI.Button(new Rect(x, y, bw, bh), label, buttonStyle))
+                SetPolicy(names[i]);
+            x += bw + gap;
+        }
+    }
+
+    /// <summary>画面のボタン・数字キーで選べる方策(割り当てた方策の後に、人の操作)。</summary>
+    string[] PolicyChoices()
+    {
+        var names = new List<string>(ModelNames);
+        names.Add("human");
+        return names.ToArray();
+    }
+
+    /// <summary>画面に出す方策の名前(ModelLabels があればそれ、なければ ModelNames の名前)。</summary>
+    string DisplayName(string name)
+    {
+        if (name == "human") return "keyboard";
+        var index = System.Array.IndexOf(ModelNames, name);
+        return index >= 0 && index < ModelLabels.Length ? ModelLabels[index] : name;
+    }
+
+    void Update()
+    {
+        if (evalOut != null) return;
+        // 数字キー 1, 2, ... で方策を切り替える(人の操作のキー W/A/S/D・矢印・Space とは重ならない)
+        var names = PolicyChoices();
+        for (var i = 0; i < names.Length && i < 9; i++)
+            if (Input.GetKeyDown(KeyCode.Alpha1 + i) && names[i] != policyName)
+                SetPolicy(names[i]);
     }
 
     static void Label(Rect rect, string text, GUIStyle style, GUIStyle shadow)

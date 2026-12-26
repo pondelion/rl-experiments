@@ -88,30 +88,78 @@ def ppo_update(model: nn.Module, optimizer: torch.optim.Optimizer, hp: PPOHyperP
         for start in range(0, batch_size, minibatch_size):
             mb = perm[start:start + minibatch_size]
             _, new_logp, entropy, new_value = model.get_action_and_value(obs_transform(obs[mb]), actions[mb])
-            log_ratio = new_logp - logprobs[mb]
-            ratio = log_ratio.exp()
-            with torch.no_grad():
-                approx_kl = ((ratio - 1) - log_ratio).mean()
-                clipfracs.append(((ratio - 1.0).abs() > hp.clip_coef).float().mean().item())
+            stats = _minibatch_step(model, optimizer, hp, new_logp, entropy, new_value,
+                                    logprobs[mb], advantages[mb], returns[mb], values[mb])
+            clipfracs.append(stats.pop("clipfrac"))
+    return {**stats, "clipfrac": round(float(np.mean(clipfracs)), 4)}
 
-            mb_adv = advantages[mb]
-            if hp.norm_adv:
-                mb_adv = (mb_adv - mb_adv.mean()) / (mb_adv.std() + 1e-8)
-            pg_loss = torch.max(-mb_adv * ratio,
-                                -mb_adv * torch.clamp(ratio, 1 - hp.clip_coef, 1 + hp.clip_coef)).mean()
 
-            if hp.clip_vloss:
-                v_clipped = values[mb] + torch.clamp(new_value - values[mb], -hp.clip_coef, hp.clip_coef)
-                v_loss = 0.5 * torch.max((new_value - returns[mb]) ** 2, (v_clipped - returns[mb]) ** 2).mean()
-            else:
-                v_loss = 0.5 * ((new_value - returns[mb]) ** 2).mean()
+def ppo_update_recurrent(model: nn.Module, optimizer: torch.optim.Optimizer, hp: PPOHyperParams,
+                         obs: torch.Tensor, actions: torch.Tensor, logprobs: torch.Tensor,
+                         advantages: torch.Tensor, returns: torch.Tensor, values: torch.Tensor,
+                         dones: torch.Tensor, initial_state: tuple[torch.Tensor, torch.Tensor],
+                         obs_transform: Callable[[torch.Tensor], torch.Tensor] = lambda x: x) -> dict:
+    """LSTM を持つモデルの更新(CleanRL の ppo_atari_lstm と同じ)。
 
-            loss = pg_loss - hp.ent_coef * entropy.mean() + hp.vf_coef * v_loss
-            optimizer.zero_grad()
-            loss.backward()
-            nn.utils.clip_grad_norm_(model.parameters(), hp.max_grad_norm)
-            optimizer.step()
+    LSTM は時間の順に状態をつなぐので、データを 1 つずつばらばらに混ぜず、環境の単位でミニバッチに分ける
+    (1 つのミニバッチ = num_envs / num_minibatches 個の環境の、収集した全ステップ)。各環境の状態は、
+    収集を始めたときの状態から、集めたときと同じ順に計算し直す。
 
+    Args:
+        model: get_action_and_value(観測, 状態, done, 行動) → (行動, 対数確率, エントロピー, 価値, 状態) を持つモデル。
+        optimizer, hp: ppo_update と同じ。
+        obs, actions, logprobs, advantages, returns, values, dones: 形 (ステップ数, 環境の数, ...) のまま渡す。
+            dones[t] は「ステップ t の観測がエピソードの始めか」。
+        initial_state: 収集を始めたときの LSTM の状態 (h, c)、それぞれ (1, 環境の数, hidden)。
+        obs_transform: ppo_update と同じ。
+
+    Returns:
+        最後のミニバッチの損失などの記録。
+    """
+    num_steps, num_envs = obs.shape[:2]
+    envs_per_batch = num_envs // hp.num_minibatches
+    flat = lambda x, envs: x[:, envs].flatten(0, 1)  # (T, N, ...) から環境を選んで (T * 選んだ数, ...) にする
+    clipfracs = []
+    for _ in range(hp.update_epochs):
+        perm = torch.randperm(num_envs, device=obs.device)
+        for start in range(0, num_envs, envs_per_batch):
+            envs = perm[start:start + envs_per_batch]
+            state = (initial_state[0][:, envs], initial_state[1][:, envs])
+            _, new_logp, entropy, new_value, _ = model.get_action_and_value(
+                obs_transform(flat(obs, envs)), state, flat(dones, envs), flat(actions, envs))
+            stats = _minibatch_step(model, optimizer, hp, new_logp, entropy, new_value, flat(logprobs, envs),
+                                    flat(advantages, envs), flat(returns, envs), flat(values, envs))
+            clipfracs.append(stats.pop("clipfrac"))
+    return {**stats, "clipfrac": round(float(np.mean(clipfracs)), 4)}
+
+
+def _minibatch_step(model: nn.Module, optimizer: torch.optim.Optimizer, hp: PPOHyperParams,
+                    new_logp: torch.Tensor, entropy: torch.Tensor, new_value: torch.Tensor,
+                    old_logp: torch.Tensor, advantages: torch.Tensor, returns: torch.Tensor,
+                    old_values: torch.Tensor) -> dict:
+    """1 つのミニバッチで PPO の損失(方策の比のクリップ・価値の損失・エントロピー)を求め、1 回更新する。"""
+    log_ratio = new_logp - old_logp
+    ratio = log_ratio.exp()
+    with torch.no_grad():
+        approx_kl = ((ratio - 1) - log_ratio).mean()
+        clipfrac = ((ratio - 1.0).abs() > hp.clip_coef).float().mean().item()
+
+    if hp.norm_adv:
+        advantages = (advantages - advantages.mean()) / (advantages.std() + 1e-8)
+    pg_loss = torch.max(-advantages * ratio,
+                        -advantages * torch.clamp(ratio, 1 - hp.clip_coef, 1 + hp.clip_coef)).mean()
+
+    if hp.clip_vloss:
+        v_clipped = old_values + torch.clamp(new_value - old_values, -hp.clip_coef, hp.clip_coef)
+        v_loss = 0.5 * torch.max((new_value - returns) ** 2, (v_clipped - returns) ** 2).mean()
+    else:
+        v_loss = 0.5 * ((new_value - returns) ** 2).mean()
+
+    loss = pg_loss - hp.ent_coef * entropy.mean() + hp.vf_coef * v_loss
+    optimizer.zero_grad()
+    loss.backward()
+    nn.utils.clip_grad_norm_(model.parameters(), hp.max_grad_norm)
+    optimizer.step()
     return {"pg_loss": round(pg_loss.item(), 5), "v_loss": round(v_loss.item(), 5),
             "entropy": round(entropy.mean().item(), 4), "approx_kl": round(approx_kl.item(), 5),
-            "clipfrac": round(float(np.mean(clipfracs)), 4)}
+            "clipfrac": clipfrac}

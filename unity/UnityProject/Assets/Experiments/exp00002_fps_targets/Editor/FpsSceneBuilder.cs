@@ -19,6 +19,9 @@ using UnityEngine.Rendering;
 ///   FpsSceneBuilder.Build                                   場面を作る
 ///   FpsSceneBuilder.Quantize -model 元 -type Uint8 -out 先   方策の重みを 8 ビット(または 16 ビット)にして .sentis で保存
 ///   FpsSceneBuilder.AssignModels -models 名前=パス,...       方策を場面に割り当てる(ページで選べる一覧になる)
+/// AssignModels は -scene パス で、この場面を写した別の実験の場面(例: exp00003 の記憶の比較。同じ部屋で方策だけ違う)にも使える。
+/// AssignModels の -frameStacks "1,4,1" で、方策ごとのカメラの画像を重ねる枚数を決める。
+/// -labels "a;b;c" -details "x;y;z" で、画面の中のボタンに出す表示名と成績を決める。
 /// </summary>
 public static class FpsSceneBuilder
 {
@@ -230,9 +233,15 @@ public static class FpsSceneBuilder
     public static void AssignModels()
     {
         var pairs = GetArg("-models").Split(',').Select(p => p.Split('=')).ToArray();
-        var scene = EditorSceneManager.OpenScene(ScenePath);
+        var scene = EditorSceneManager.OpenScene(OptionalArg("-scene") ?? ScenePath);
         var demo = UnityEngine.Object.FindFirstObjectByType<FpsDemo>();
         demo.ModelNames = pairs.Select(p => p[0]).ToArray();
+        // 方策ごとのカメラの画像を重ねる枚数(-frameStacks "1,4,1"、-models と同じ順)。省略すると全部 1 枚
+        var stacks = OptionalArg("-frameStacks");
+        demo.ModelFrameStacks = stacks == null ? new int[0] : stacks.Split(',').Select(int.Parse).ToArray();
+        // 画面の中のボタンに出す表示名と成績(-labels "a;b;c" -details "x;y;z"、-models と同じ順。説明に , を使えるよう ; で区切る)
+        demo.ModelLabels = OptionalArg("-labels")?.Split(';') ?? new string[0];
+        demo.ModelDetails = OptionalArg("-details")?.Split(';') ?? new string[0];
         demo.Models = pairs.Select(p =>
         {
             AssetDatabase.ImportAsset(p[1]);
@@ -330,11 +339,13 @@ public static class FpsSceneBuilder
         return path;
     }
 
-    static string GetArg(string name)
+    static string GetArg(string name) => OptionalArg(name) ?? throw new ArgumentException($"missing argument {name}");
+
+    /// <summary>起動の引数 name の次の値。なければ null。</summary>
+    static string OptionalArg(string name)
     {
         var args = Environment.GetCommandLineArgs();
         var i = Array.IndexOf(args, name);
-        if (i < 0 || i + 1 >= args.Length) throw new ArgumentException($"missing argument {name}");
-        return args[i + 1];
+        return i < 0 || i + 1 >= args.Length ? null : args[i + 1];
     }
 }

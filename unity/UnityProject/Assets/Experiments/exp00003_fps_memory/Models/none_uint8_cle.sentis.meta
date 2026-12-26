@@ -1,0 +1,13 @@
+fileFormatVersion: 2
+guid: 2ec9cb68d01a9754a80f9a67cf5a5313
+ScriptedImporter:
+  internalIDToNameTable: []
+  externalObjects: {}
+  serializedVersion: 2
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
+  script: {fileID: 11500000, guid: d416c695138885743b59877b4a1c2f5a, type: 3}
+  dynamicDimConfigs:
+  - name: batch
+    size: -1
