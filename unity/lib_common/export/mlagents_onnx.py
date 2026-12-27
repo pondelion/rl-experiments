@@ -160,3 +160,43 @@ def export_discrete(model: MultiDiscreteActorCritic, image_size: int, path: str)
         opset_version=15,  # Inference Engine の資料が勧める 15 以上(対応は 7〜25)
         dynamo=False,
     )
+
+
+class ImageVectorContinuousPolicyExport(nn.Module):
+    """ImageVectorContinuousActorCritic(画像 + 数値の観測・連続値の行動)の方策を ML-Agents の形に包む。
+
+    入力: obs_0(画像。形 (B, 3, H, W)、0〜1)、obs_1(数値。形 (B, V))。ML-Agents はセンサーを名前の順に並べるので、
+        場面の側で画像のセンサーの名前が数値(VectorSensor)より先に来ること(例: "FrontCamera")。
+    出力: ContinuousPolicyExport と同じ。
+    """
+
+    def __init__(self, model) -> None:
+        super().__init__()
+        self.model = model
+        act_dim = model.actor_logstd.shape[1]
+        self.register_buffer("version_number", torch.tensor([float(MODEL_EXPORT_VERSION)]))
+        self.register_buffer("memory_size", torch.tensor([0.0]))
+        self.register_buffer("continuous_action_output_shape", torch.tensor([float(act_dim)]))
+
+    def forward(self, obs_0: torch.Tensor, obs_1: torch.Tensor):
+        mean = self.model.actor_mean(self.model.features(obs_0, obs_1))
+        std = torch.exp(self.model.actor_logstd)
+        sampled = mean + torch.randn_like(mean) * std
+        return (self.version_number, self.memory_size, torch.clamp(sampled, -1.0, 1.0),
+                self.continuous_action_output_shape, torch.clamp(mean, -1.0, 1.0))
+
+
+def export_image_vector_continuous(model, path: str) -> None:
+    """画像 + 数値の観測・連続値の行動の方策を書き出す(CPU で、推論のふるまいで)。"""
+    wrapper = ImageVectorContinuousPolicyExport(model).cpu().eval()
+    hw = model.image_hw
+    torch.onnx.export(
+        wrapper, (torch.rand(1, 3, hw, hw), torch.zeros(1, model.vector_dim)), path,
+        input_names=["obs_0", "obs_1"],
+        output_names=["version_number", "memory_size", "continuous_actions",
+                      "continuous_action_output_shape", "deterministic_continuous_actions"],
+        dynamic_axes={"obs_0": {0: "batch"}, "obs_1": {0: "batch"}, "continuous_actions": {0: "batch"},
+                      "deterministic_continuous_actions": {0: "batch"}},
+        opset_version=15,
+        dynamo=False,
+    )

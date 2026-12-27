@@ -211,3 +211,60 @@ class RecurrentMultiDiscreteActorCritic(MultiDiscreteActorCritic):
         """枝ごとに最も確率が高い選択肢 (B, 枝の数) と、LSTM の次の状態。"""
         hidden, state = self.get_states(x, state, done)
         return torch.stack([logits.argmax(-1) for logits in self.branch_logits(hidden)], dim=-1), state
+
+
+class ImageVectorContinuousActorCritic(nn.Module):
+    """画像と数値の観測から、連続値の行動の正規分布と状態の価値を出す(例: 前方カメラ + 車の速度計)。
+
+    観測は 1 本の数値の列で受け取る: 先頭が画像を平らにしたもの(高さ・幅・チャンネルの順、0〜1)、続けて数値。
+    数値は観測の正規化(RunningMeanStd)を通してから、画像の特徴とつなぐ。
+    行動は CleanRL の ppo_continuous_action と同じく、平均はネットワークの出力、標準偏差は状態によらないパラメータ。
+
+    Args:
+        encoder: 画像を特徴ベクトルにする部分(方策と価値で共有する)。
+        image_hw: 画像の高さ・幅。
+        vector_dim: 数値の観測の数。
+        act_dim: 行動の数。
+        hidden: 画像の特徴と数値をつないだ後の全結合の幅。
+    """
+
+    def __init__(self, encoder: TimmEncoder, image_hw: int, vector_dim: int, act_dim: int, hidden: int = 256) -> None:
+        super().__init__()
+        from .layers import RunningMeanStd
+        self.encoder = encoder
+        self.image_hw = image_hw
+        self.image_size = image_hw * image_hw * 3
+        self.vector_dim = vector_dim
+        self.vec_rms = RunningMeanStd((vector_dim,))
+        self.trunk = nn.Sequential(layer_init(nn.Linear(encoder.out_dim + vector_dim, hidden)), nn.ReLU())
+        self.actor_mean = layer_init(nn.Linear(hidden, act_dim), std=0.01)
+        self.critic = layer_init(nn.Linear(hidden, 1), std=1.0)
+        self.actor_logstd = nn.Parameter(torch.zeros(1, act_dim))
+
+    def split(self, obs: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
+        """平らな観測 (B, H*W*3 + V) → 画像 (B, 3, H, W) と数値 (B, V)。"""
+        hw = self.image_hw
+        # ML-Agents のカメラの観測は (C, H, W) の順で届く(観測の仕様の形も (3, H, W))
+        image = obs[:, :self.image_size].view(-1, 3, hw, hw)  # (B, C*H*W) → (B, C, H, W)
+        return image, obs[:, self.image_size:]
+
+    def features(self, image: torch.Tensor, vector: torch.Tensor) -> torch.Tensor:
+        """画像 (B, 3, H, W) と生の数値 (B, V) → 共有の特徴 (B, hidden)。"""
+        return self.trunk(torch.cat([self.encoder(image), self.vec_rms(vector)], dim=-1))
+
+    def get_value(self, obs: torch.Tensor) -> torch.Tensor:
+        return self.critic(self.features(*self.split(obs))).squeeze(-1)
+
+    def mean_action(self, obs: torch.Tensor) -> torch.Tensor:
+        """分布の平均(評価・Unity の Deterministic Inference と同じ)。"""
+        return self.actor_mean(self.features(*self.split(obs)))
+
+    def get_action_and_value(self, obs: torch.Tensor, action: torch.Tensor | None = None):
+        """行動を引き(action を与えたらそれを使い)、対数確率・エントロピー・価値を返す。"""
+        from torch.distributions import Normal
+        h = self.features(*self.split(obs))
+        mean = self.actor_mean(h)
+        dist = Normal(mean, torch.exp(self.actor_logstd.expand_as(mean)))
+        if action is None:
+            action = dist.sample()
+        return action, dist.log_prob(action).sum(-1), dist.entropy().sum(-1), self.critic(h).squeeze(-1)

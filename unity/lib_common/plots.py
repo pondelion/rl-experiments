@@ -107,26 +107,31 @@ CONDITION_COLORS = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac"]
 
 
 def plot_condition_comparison(runs: dict[str, list[Path]], out_path: Path, train_ylabel: str,
-                              panels: list[EvalPanel], split: str = "val", train_window: int = 1) -> None:
+                              panels: list[EvalPanel], split: str = "val", train_window: int = 1,
+                              train_key: str = "train_return", train_title: str = "Training episode return",
+                              split_label: str | None = None) -> None:
     """条件ごと(seed が複数ならその本数)の学習中の報酬と、評価の指標の推移を 1 枚に重ねて PNG に保存する。
 
     条件は色で分け、同じ条件の seed は同じ色の線にする。
 
     Args:
-        runs: 条件の名前 → その条件の run の学習の記録(log.jsonl)の一覧。並びの順に色を割り当てる(5 つまで)。
+        runs: 条件の名前 → その条件の run の学習の記録(log.jsonl のパスか、読み込み済みの記録の list)の一覧。並びの順に色を割り当てる(5 つまで)。
         out_path: 保存先の PNG。
         train_ylabel: 学習中の報酬の縦軸の名前。
         panels: 評価の指標の図。
-        split: 評価のどの環境の値を描くか("val" か "test")。
+        split: 評価の記録のどのキーの値を描くか("val" か "test" など)。
         train_window: 学習中の報酬をならす回数。
+        train_key: 学習中の値として描く、学習の記録のキー。
+        train_title: 学習中の値の図の題。
+        split_label: 評価の図の題に括弧で付ける名前(省略すると split)。
     """
     fig, axes = plt.subplots(1, 1 + len(panels), figsize=(4.2 * (1 + len(panels)), 3.3), dpi=130)
     for color, (name, paths) in zip(CONDITION_COLORS, runs.items()):
         for k, path in enumerate(paths):
-            records = load_log(path)
+            records = load_log(path) if isinstance(path, Path) else path  # 読み込み済みの記録も渡せる
             label = name if k == 0 else None  # 凡例は条件ごとに 1 つ
-            train = [(r["global_step"], r["train_return"]) for r in records
-                     if r["event"] == "train" and r.get("train_return") is not None]
+            train = [(r["global_step"], r[train_key]) for r in records
+                     if r["event"] == "train" and r.get(train_key) is not None]
             steps, values = np.array([s for s, _ in train]), np.array([v for _, v in train])
             if train_window > 1 and len(values) >= train_window:
                 values = np.convolve(values, np.ones(train_window) / train_window, mode="valid")
@@ -137,9 +142,9 @@ def plot_condition_comparison(runs: dict[str, list[Path]], out_path: Path, train
                 y = np.array([panel.value(r[split]) for r in evals]) * (100 if panel.percent else 1)
                 ax.plot([r["global_step"] for r in evals], y, color=color, linewidth=1.5,
                         marker="o", markersize=3, label=label)
-    _style(axes[0], "Training episode return", train_ylabel)
+    _style(axes[0], train_title, train_ylabel)
     for ax, panel in zip(axes[1:], panels):
-        _style(ax, f"{panel.title} ({split})", panel.ylabel)
+        _style(ax, f"{panel.title} ({split_label or split})", panel.ylabel)
     for ax in axes:
         ax.legend(fontsize=8, frameon=False)
     fig.tight_layout()
