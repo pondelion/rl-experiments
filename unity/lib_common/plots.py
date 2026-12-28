@@ -31,12 +31,14 @@ class EvalPanel:
         value: val・test の結果の dict から値を取り出す関数。
         ylabel: 縦軸の名前。
         percent: 値を % で出すか(0〜1 の値を 100 倍する)。
+        split: この図だけ別の評価の集まりを描くときのキー("test_new_pair" など)。省略すると図全体の split。
     """
 
     title: str
     value: Callable[[dict], float]
     ylabel: str
     percent: bool = False
+    split: str | None = None
 
 
 def load_log(path: Path) -> list[dict]:
@@ -139,12 +141,12 @@ def plot_condition_comparison(runs: dict[str, list[Path]], out_path: Path, train
             axes[0].plot(steps, values, color=color, linewidth=1.5, label=label)
             evals = [r for r in records if r["event"] == "eval"]
             for ax, panel in zip(axes[1:], panels):
-                y = np.array([panel.value(r[split]) for r in evals]) * (100 if panel.percent else 1)
+                y = np.array([panel.value(r[panel.split or split]) for r in evals]) * (100 if panel.percent else 1)
                 ax.plot([r["global_step"] for r in evals], y, color=color, linewidth=1.5,
                         marker="o", markersize=3, label=label)
     _style(axes[0], train_title, train_ylabel)
     for ax, panel in zip(axes[1:], panels):
-        _style(ax, f"{panel.title} ({split_label or split})", panel.ylabel)
+        _style(ax, f"{panel.title} ({panel.split or split_label or split})", panel.ylabel)
     for ax in axes:
         ax.legend(fontsize=8, frameon=False)
     fig.tight_layout()

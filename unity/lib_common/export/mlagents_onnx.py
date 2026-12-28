@@ -99,11 +99,15 @@ class RecurrentDiscretePolicyExport(DiscretePolicyExport):
         self.memory_size.fill_(2 * model.hidden)
 
     def forward(self, obs_0: torch.Tensor, action_masks: torch.Tensor, recurrent_in: torch.Tensor):
+        return self.recurrent_step(self.model.encoder(obs_0), action_masks, recurrent_in)
+
+    def recurrent_step(self, feat: torch.Tensor, action_masks: torch.Tensor, recurrent_in: torch.Tensor):
+        """特徴 (B, D) から LSTM を 1 ステップ進め、行動と次の記憶を出す。"""
         hidden = self.model.hidden
         h, c = recurrent_in[:, 0, :hidden], recurrent_in[:, 0, hidden:]  # (B, 1, 2 * hidden) → (B, hidden) が 2 つ
         lstm = self.model.lstm
         # nn.LSTM のゲートの順は 入力 i・忘却 f・候補 g・出力 o
-        gates = (self.model.encoder(obs_0) @ lstm.weight_ih_l0.T + lstm.bias_ih_l0
+        gates = (feat @ lstm.weight_ih_l0.T + lstm.bias_ih_l0
                  + h @ lstm.weight_hh_l0.T + lstm.bias_hh_l0)
         i, f, g, o = gates.chunk(4, dim=-1)
         c = torch.sigmoid(f) * c + torch.sigmoid(i) * torch.tanh(g)
@@ -158,6 +162,38 @@ def export_discrete(model: MultiDiscreteActorCritic, image_size: int, path: str)
         output_names=output_names,
         dynamic_axes=dynamic_axes,
         opset_version=15,  # Inference Engine の資料が勧める 15 以上(対応は 7〜25)
+        dynamo=False,
+    )
+
+
+class RecurrentImageVectorDiscretePolicyExport(RecurrentDiscretePolicyExport):
+    """画像 + 数値の観測・LSTM を持つ離散の行動の方策(例: exp00007 の LanguageImageEncoder)を ML-Agents の形に包む。
+
+    入力: obs_0(画像 (B, 3, H, W)、0〜1)、obs_1(数値 (B, V))、action_masks、recurrent_in。
+    ML-Agents はセンサーを名前の順に並べるので、場面の側で画像のセンサーの名前が数値(VectorSensor)より先に来ること。
+    encoder は features(画像, 数値) を持つこと。
+    """
+
+    def forward(self, obs_0: torch.Tensor, obs_1: torch.Tensor, action_masks: torch.Tensor, recurrent_in: torch.Tensor):
+        return self.recurrent_step(self.model.encoder.features(obs_0, obs_1), action_masks, recurrent_in)
+
+
+def export_recurrent_image_vector_discrete(model: RecurrentMultiDiscreteActorCritic, path: str) -> None:
+    """画像 + 数値の観測・LSTM を持つ離散の行動の方策を書き出す(CPU で、推論のふるまいで)。"""
+    wrapper = RecurrentImageVectorDiscretePolicyExport(model).cpu().eval()
+    encoder = model.encoder
+    hw = encoder.image_hw
+    inputs = (torch.rand(1, 3, hw, hw), torch.zeros(1, encoder.vector_dim), torch.ones(1, sum(model.branches)),
+              torch.zeros(1, 1, 2 * model.hidden))
+    torch.onnx.export(
+        wrapper, inputs, path,
+        input_names=["obs_0", "obs_1", "action_masks", "recurrent_in"],
+        output_names=["version_number", "memory_size", "discrete_actions", "discrete_action_output_shape",
+                      "deterministic_discrete_actions", "recurrent_out"],
+        dynamic_axes={name: {0: "batch"} for name in ["obs_0", "obs_1", "action_masks", "recurrent_in",
+                                                     "discrete_actions", "deterministic_discrete_actions",
+                                                     "recurrent_out"]},
+        opset_version=15,
         dynamo=False,
     )
 
