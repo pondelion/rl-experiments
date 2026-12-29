@@ -6,6 +6,19 @@
   <title>rl-experiments</title>
   <meta name="description" content="強化学習の実験と、学習した方策をブラウザの中で動かすデモ">
   <link rel="stylesheet" href="site/style.css">
+  <link rel="stylesheet" href="site/vision/style.css">
+  <script>
+    // 画像のモデルのデモ(site/vision/)で WASM(CPU)を複数のスレッドで動かすため、coi-sw.js(COOP・COEP のヘッダーを足す
+    // service worker)を使う。初めて開いたときは、service worker が効くように 1 回だけ読み込み直す(sessionStorage に印を残す)
+    if (!window.crossOriginIsolated && "serviceWorker" in navigator) {
+      navigator.serviceWorker.register("coi-sw.js").then(() => {
+        if (!sessionStorage.getItem("coi-reloaded")) {
+          sessionStorage.setItem("coi-reloaded", "1");
+          location.reload();
+        }
+      });
+    }
+  </script>
 </head>
 <body>
   <header class="topbar">

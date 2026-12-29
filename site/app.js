@@ -1,9 +1,10 @@
 // 実験のページ: site/manifest.json(環境の系列 → exp の一覧)を読み、左に一覧、右に選んだ exp の中身を出す。
 // Unity の exp は、Hugging Face に置いた Web 向けのビルドを読み込み、学習した方策で動く場面をそのまま表示する。
+// 画像のモデルの exp(manifest の vision があるもの)は、そのモデルで Unity の場面・YouTube などを推論するデモ(site/vision/)を出す。
 // 新しい exp は manifest.json に 1 項目足すだけで表示される。
 "use strict";
 
-const state = { manifest: null, unity: null };
+const state = { manifest: null, unity: null, vision: null };
 const $ = (sel) => document.querySelector(sel);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
@@ -81,9 +82,21 @@ function renderExp(series, exp) {
       `<div class="row"><button id="unity-fullscreen" disabled>全画面</button>` +
       `<span class="muted small">Unity の Web 向けのビルドと方策(ONNX)は Hugging Face から読み込みます。</span></div>` +
       `</section>` : "") +
+    (exp.vision ? `<h2>動かす</h2><p class="muted small">${esc(exp.vision.note)}</p><div id="vision"></div>` : "") +
     (exp.task ? `<h2>環境と課題</h2>` + kvTable(exp.task) : "") +
     (exp.results ? `<h2>結果</h2>` + resultsTable(exp.results) : "");
   if (u) $("#unity-start").addEventListener("click", () => startUnity(u));
+  if (exp.vision) mountVision(exp.vision.registry);
+}
+
+// 画像のモデルのデモ(Unity の場面・YouTube・手元の動画・カメラを推論する。site/vision/app.js)を #vision に作る
+async function mountVision(registry) {
+  try {
+    state.vision = await import("./vision/app.js");
+    await state.vision.mount($("#vision"), registry);
+  } catch (err) {
+    $("#vision").innerHTML = `<p class="muted">デモを読み込めませんでした: ${esc(err.message ?? err)}</p>`;
+  }
 }
 
 // Unity のローダー(web.loader.js)を読み込み、canvas に場面を作る。ページを移るときは quitUnity で止める
@@ -149,6 +162,7 @@ function route() {
 
 function render() {
   quitUnity();
+  state.vision?.unmount();
   const r = route();
   renderNav(r);
   const { series, exp } = findExp(r.series, r.exp);

@@ -18,7 +18,9 @@ mkdir -p "$dst"
 for d in Assets Packages ProjectSettings; do
   # --delete: Windows 側で消したファイルはリポジトリからも消す(除いたものも、リポジトリ側から消す)
   # ML-Agents/Timers: エディタで Play したときに ML-Agents が書き出す処理時間の記録(起動したコマンドの PC のパスを含む)
+  # Downloaded: 外から取ってきた素材(地面の写真テクスチャなど)。容量が大きいので写さず、取得スクリプトで取り直す
   rsync -a --delete --delete-excluded --exclude 'ML-Agents/Timers/' --exclude 'ML-Agents/Timers.meta' \
+    --exclude 'Downloaded/' --exclude 'Downloaded.meta' \
     "$src/$d/" "$dst/$d/"
 done
 echo "copied: $src -> $dst"

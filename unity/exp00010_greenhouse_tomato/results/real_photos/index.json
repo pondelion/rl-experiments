@@ -1,0 +1,129 @@
+{
+ "checkpoint_step": 3750,
+ "val_mask_AP": 0.5114683472361056,
+ "input": 512,
+ "score_threshold": 0.3,
+ "drawing": "color = one per instance; label = class (G green / T turning / R red) + score",
+ "images": [
+  {
+   "file": "real_00_pred.jpg",
+   "title": "Tomaat onder groeilicht op steenwolmat.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Tomaat_onder_groeilicht_op_steenwolmat.jpg",
+   "license": "CC BY-SA 3.0",
+   "artist": "",
+   "detections_score_ge_0.3": {
+    "green": 12,
+    "turning": 3,
+    "red": 1
+   }
+  },
+  {
+   "file": "real_01_pred.jpg",
+   "title": "Solanum lycopersicum 'Cronos', tomaat 'Cronos'.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Solanum_lycopersicum_%27Cronos%27,_tomaat_%27Cronos%27.jpg",
+   "license": "CC BY-SA 3.0",
+   "artist": "Rasbak",
+   "detections_score_ge_0.3": {
+    "green": 7,
+    "turning": 4,
+    "red": 31
+   }
+  },
+  {
+   "file": "real_02_pred.jpg",
+   "title": "Harvesting digeponic tomtatoes in Norway.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Harvesting_digeponic_tomtatoes_in_Norway.jpg",
+   "license": "CC BY-SA 4.0",
+   "artist": "Ketilst",
+   "detections_score_ge_0.3": {
+    "green": 24,
+    "turning": 46,
+    "red": 2
+   }
+  },
+  {
+   "file": "real_03_pred.jpg",
+   "title": "Tomato Garden (Unsplash).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Tomato_Garden_(Unsplash).jpg",
+   "license": "CC0",
+   "artist": "Elaine Casap ecasap",
+   "detections_score_ge_0.3": {
+    "green": 5,
+    "turning": 6,
+    "red": 16
+   }
+  },
+  {
+   "file": "real_04_pred.jpg",
+   "title": "20160528 Whitstable - Solanum lycopersicum 1.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:20160528_Whitstable_-_Solanum_lycopersicum_1.jpg",
+   "license": "CC BY-SA 4.0",
+   "artist": "Emőke Dénes",
+   "detections_score_ge_0.3": {
+    "green": 20,
+    "turning": 12,
+    "red": 36
+   }
+  },
+  {
+   "file": "real_05_pred.jpg",
+   "title": "Plants of tomatoes D160902.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Plants_of_tomatoes_D160902.jpg",
+   "license": "Public domain",
+   "artist": "Tangopaso",
+   "detections_score_ge_0.3": {
+    "green": 100,
+    "turning": 0,
+    "red": 0
+   }
+  },
+  {
+   "file": "real_06_pred.jpg",
+   "title": "Plants of tomatoes D160923.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Plants_of_tomatoes_D160923.jpg",
+   "license": "Public domain",
+   "artist": "Tangopaso",
+   "detections_score_ge_0.3": {
+    "green": 0,
+    "turning": 0,
+    "red": 13
+   }
+  },
+  {
+   "file": "real_07_pred.jpg",
+   "title": "9172Tomato plantations in San Rafael, Bulacan 05.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:9172Tomato_plantations_in_San_Rafael,_Bulacan_05.jpg",
+   "license": "CC0",
+   "artist": "Judgefloro",
+   "detections_score_ge_0.3": {
+    "green": 22,
+    "turning": 0,
+    "red": 0
+   }
+  },
+  {
+   "file": "real_08_pred.jpg",
+   "title": "Almost bursting with life! (5322504733).jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:Almost_bursting_with_life!_(5322504733).jpg",
+   "license": "CC BY-SA 2.0",
+   "artist": "pamsai, 200K views, thank you",
+   "detections_score_ge_0.3": {
+    "green": 2,
+    "turning": 0,
+    "red": 10
+   }
+  },
+  {
+   "file": "real_09_pred.jpg",
+   "title": "May Young Vu harvesting cherry tomatoes.jpg",
+   "page": "https://commons.wikimedia.org/wiki/File:May_Young_Vu_harvesting_cherry_tomatoes.jpg",
+   "license": "CC BY 2.0",
+   "artist": "USDAgov",
+   "detections_score_ge_0.3": {
+    "green": 46,
+    "turning": 16,
+    "red": 0
+   }
+  }
+ ]
+}

@@ -1,0 +1,25 @@
+/* exp のページの中の、画像のモデルのデモ(site/vision/app.js が .vision の入れ物の中に作る)。
+   cv-experiments のデモのページの CSS から、デモの部分だけを .vision の中に限って写した。色の変数・ボタン・.row は site/style.css のものを使う */
+.vision { max-width: 1400px; }
+.vision .panel { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 16px; margin-bottom: 12px; }
+.vision .controls { display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: center; }
+.vision .controls p { flex-basis: 100%; margin: 4px 0 0; }
+.vision label { display: inline-flex; gap: 6px; align-items: center; }
+.vision select, .vision input[type="url"] {
+  font: inherit; padding: 4px 10px; border: 1px solid var(--border); border-radius: 6px;
+  background: var(--surface-2); color: var(--text);
+}
+.vision .row input[type="url"] { flex: 1; min-width: 240px; }
+
+.vision .tabs { display: flex; flex-wrap: wrap; gap: 4px; border-bottom: 1px solid var(--border); margin-bottom: 8px; }
+.vision .tab { border: none; border-bottom: 2px solid transparent; border-radius: 0; background: none; padding: 6px 12px; }
+.vision .tab.active { border-bottom-color: var(--accent); color: var(--accent); font-weight: 600; }
+
+.vision-stage { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 12px; }
+.vision-stage figure { margin: 0; }
+.vision .view {
+  position: relative; aspect-ratio: 16 / 9; background: #000; border-radius: var(--radius); overflow: hidden;
+  display: flex; align-items: center; justify-content: center;
+}
+.vision .view iframe, .vision .view .fill { width: 100%; height: 100%; border: 0; object-fit: contain; }
+.vision .view canvas { max-width: 100%; max-height: 100%; }

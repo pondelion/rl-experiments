@@ -1,0 +1,65 @@
+{
+  "unity": {
+    "build_url": "https://huggingface.co/tkyk1234/rl-experiments-models/resolve/main/unity/exp00010/web/Build",
+    "name": "web",
+    "target": "Demo",
+    "render_size": [
+      1280,
+      720
+    ],
+    "size_mb": 62.8,
+    "info": "exp00010 のトマト温室の場面(学習の場面の作り方 v1)"
+  },
+  "tasks": [
+    {
+      "id": "instance_segmentation",
+      "title": "インスタンスセグメンテーション(トマト)",
+      "module": "tasks/instance_segmentation.js",
+      "models": [
+        {
+          "id": "exp00010_gtr_light_cnxtt_dinov3_stream_random_v1_int8",
+          "title": "exp00010 段 1: GTR 系の軽い構成(ConvNeXt-T DINOv3)、ランダムな場面(作り方 v1)で学習",
+          "onnx": "https://huggingface.co/tkyk1234/rl-experiments-models/resolve/main/unity/exp00010/models/gtr_light_cnxtt_dinov3_stream_random_v1_int8.onnx",
+          "format": "gtr_seg",
+          "input_size": 512,
+          "mean": [
+            0.485,
+            0.456,
+            0.406
+          ],
+          "std": [
+            0.229,
+            0.224,
+            0.225
+          ],
+          "classes": [
+            "green",
+            "turning",
+            "red"
+          ],
+          "class_colors": [
+            [
+              60,
+              200,
+              60
+            ],
+            [
+              255,
+              165,
+              0
+            ],
+            [
+              230,
+              40,
+              40
+            ]
+          ],
+          "score_threshold": 0.5,
+          "crop_to_box": false,
+          "info": "段 1 の基準(6,250 ステップ、学習に使った枚数 10 万枚)。mask AP は Unity の test で 0.527、実写(Laboro Tomato)の test で 0.150。重みだけ INT8(計算は fp32)、38 MB。INT8 にしても実写の val の mask AP は 0.1665 → 0.1645",
+          "size_mb": 38.3
+        }
+      ]
+    }
+  ]
+}
