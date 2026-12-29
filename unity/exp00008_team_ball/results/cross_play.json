@@ -1,0 +1,99 @@
+{
+  "names": [
+    "self_latest_progress_s1",
+    "self_past_progress_s1",
+    "pbt_s1",
+    "league_s1",
+    "chaser_keeper",
+    "chaser_chaser",
+    "chaser_support",
+    "random"
+  ],
+  "elo": {
+    "self_latest_progress_s1": 1262.3,
+    "self_past_progress_s1": 1260.3,
+    "pbt_s1": 1202.1,
+    "league_s1": 1068.4,
+    "chaser_keeper": 1000.0,
+    "chaser_chaser": 890.0,
+    "chaser_support": 797.2,
+    "random": 290.3
+  },
+  "layouts": 50,
+  "matches": 2800,
+  "score": {
+    "self_latest_progress_s1": {
+      "self_past_progress_s1": 0.53,
+      "pbt_s1": 0.675,
+      "league_s1": 0.615,
+      "chaser_keeper": 0.85,
+      "chaser_chaser": 0.905,
+      "chaser_support": 0.93,
+      "random": 0.995
+    },
+    "self_past_progress_s1": {
+      "self_latest_progress_s1": 0.47,
+      "pbt_s1": 0.585,
+      "league_s1": 0.75,
+      "chaser_keeper": 0.805,
+      "chaser_chaser": 0.9,
+      "chaser_support": 0.975,
+      "random": 1.0
+    },
+    "pbt_s1": {
+      "self_latest_progress_s1": 0.325,
+      "self_past_progress_s1": 0.415,
+      "league_s1": 0.74,
+      "chaser_keeper": 0.845,
+      "chaser_chaser": 0.885,
+      "chaser_support": 0.87,
+      "random": 0.97
+    },
+    "league_s1": {
+      "self_latest_progress_s1": 0.385,
+      "self_past_progress_s1": 0.25,
+      "pbt_s1": 0.26,
+      "chaser_keeper": 0.65,
+      "chaser_chaser": 0.665,
+      "chaser_support": 0.785,
+      "random": 0.97
+    },
+    "chaser_keeper": {
+      "self_latest_progress_s1": 0.15,
+      "self_past_progress_s1": 0.195,
+      "pbt_s1": 0.155,
+      "league_s1": 0.35,
+      "chaser_chaser": 0.755,
+      "chaser_support": 0.81,
+      "random": 0.99
+    },
+    "chaser_chaser": {
+      "self_latest_progress_s1": 0.095,
+      "self_past_progress_s1": 0.1,
+      "pbt_s1": 0.115,
+      "league_s1": 0.335,
+      "chaser_keeper": 0.245,
+      "chaser_support": 0.685,
+      "random": 0.985
+    },
+    "chaser_support": {
+      "self_latest_progress_s1": 0.07,
+      "self_past_progress_s1": 0.025,
+      "pbt_s1": 0.13,
+      "league_s1": 0.215,
+      "chaser_keeper": 0.19,
+      "chaser_chaser": 0.315,
+      "random": 0.995
+    },
+    "random": {
+      "self_latest_progress_s1": 0.005,
+      "self_past_progress_s1": 0.0,
+      "pbt_s1": 0.03,
+      "league_s1": 0.03,
+      "chaser_keeper": 0.01,
+      "chaser_chaser": 0.015,
+      "chaser_support": 0.005
+    }
+  },
+  "minutes": 3.9
+}

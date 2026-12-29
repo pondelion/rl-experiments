@@ -6,12 +6,13 @@
 # 写すのは Assets/・Packages/・ProjectSettings/ だけ(Library/ などの作り直せるものは写さない)。
 #
 # 使い方:
-#   unity/sync_unity_project.sh <Windows 側のプロジェクトのフォルダ(WSL のパス)>
+#   unity/sync_unity_project.sh <Windows 側のプロジェクトのフォルダ(WSL のパス)> [写す先の unity/ の下のフォルダ名(既定 UnityProject)]
 #   例: unity/sync_unity_project.sh /mnt/c/Users/<ユーザー名>/unity_projects/rl-experiments
+#   例: unity/sync_unity_project.sh /mnt/c/Users/<ユーザー名>/unity_projects/rl-experiments-urp UnityProjectURP
 set -euo pipefail
 
 src="${1:?Windows 側の Unity のプロジェクトのフォルダを指定してください}"
-dst="$(cd "$(dirname "$0")" && pwd)/UnityProject"
+dst="$(cd "$(dirname "$0")" && pwd)/${2:-UnityProject}"
 
 mkdir -p "$dst"
 for d in Assets Packages ProjectSettings; do

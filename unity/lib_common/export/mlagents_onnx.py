@@ -236,3 +236,38 @@ def export_image_vector_continuous(model, path: str) -> None:
         opset_version=15,
         dynamo=False,
     )
+
+
+class MultiInputDiscretePolicyExport(DiscretePolicyExport):
+    """数値の観測が複数のセンサーに分かれている方策(例: 光線のセンサー 2 つ + VectorSensor)を ML-Agents の形に包む。
+
+    入力: obs_0, obs_1, ...(ML-Agents がセンサーの名前の順に並べたもの。学習のときに Python で受け取った順と同じ)、action_masks。
+    センサーの観測をそれぞれ 1 行に伸ばしてから順につないで 1 本にし、encoder に入れる
+    (学習のときの MultiAgentUnityVecEnv と同じつなぎ方。カメラの (B, C, H, W) も (B, C·H·W) に伸ばす)。
+    """
+
+    def forward(self, *inputs: torch.Tensor):
+        obs, action_masks = torch.cat([x.flatten(1) for x in inputs[:-1]], dim=1), inputs[-1]
+        sampled, greedy = self.actions(self.model.encoder(obs), action_masks)
+        return self.version_number, self.memory_size, sampled, self.discrete_shape, greedy
+
+
+def export_discrete_multi_input(model: MultiDiscreteActorCritic, obs_sizes: list, path: str) -> None:
+    """センサーごとの観測の形 obs_sizes の、複数の離散の枝の行動の方策を書き出す。
+
+    obs_sizes の要素は、数値の観測なら大きさ(例: [72, 312, 9])、カメラなら形 (C, H, W)(例: [(9, 64, 64), 9])。
+    """
+    wrapper = MultiInputDiscretePolicyExport(model).cpu().eval()
+    obs_names = [f"obs_{i}" for i in range(len(obs_sizes))]
+    shapes = [tuple(n) if isinstance(n, (tuple, list)) else (n,) for n in obs_sizes]
+    inputs = tuple(torch.zeros(1, *s) for s in shapes) + (torch.ones(1, sum(model.branches)),)
+    torch.onnx.export(
+        wrapper, inputs, path,
+        input_names=obs_names + ["action_masks"],
+        output_names=["version_number", "memory_size", "discrete_actions",
+                      "discrete_action_output_shape", "deterministic_discrete_actions"],
+        dynamic_axes={**{n: {0: "batch"} for n in obs_names + ["action_masks"]},
+                      "discrete_actions": {0: "batch"}, "deterministic_discrete_actions": {0: "batch"}},
+        opset_version=15,
+        dynamo=False,
+    )

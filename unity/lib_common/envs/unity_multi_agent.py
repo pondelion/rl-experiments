@@ -49,7 +49,7 @@ class MultiAgentUnityVecEnv:
         no_graphics: 描画なしで起動するか(カメラの画像を観測に使う場面では False)。
 
     観測が複数(例: カメラの画像と数値)のときは、それぞれを平らにして観測の順につないだ 1 本の数値の列にする。
-    行動は、離散なら整数(形 (num_envs,))、連続なら実数(形 (num_envs, 行動の数))で渡す。
+    行動は、離散なら整数(枝が 1 つなら形 (num_envs,)、複数なら (num_envs, 枝の数))、連続なら実数(形 (num_envs, 行動の数))で渡す。
     """
 
     def __init__(self, build_path: str, num_procs: int, base_worker_id: int, seed: int,
@@ -77,6 +77,8 @@ class MultiAgentUnityVecEnv:
         self.continuous = spec.action_spec.continuous_size > 0
         self.action_dim = spec.action_spec.continuous_size
         self.num_actions = spec.action_spec.discrete_branches[0] if not self.continuous else 0
+        # 離散の枝ごとの選択肢の数(枝が 1 つなら (num_actions,))
+        self.branches = tuple(spec.action_spec.discrete_branches)
         # Unity ごとの agent_id の並び(スロットの順)
         self.agent_ids = [np.sort(env.get_steps(self.behavior)[0].agent_id) for env in self.envs]
         self.offsets = np.cumsum([0] + [len(a) for a in self.agent_ids])
@@ -123,7 +125,8 @@ class MultiAgentUnityVecEnv:
             if self.continuous:
                 tup = ActionTuple(continuous=a.reshape(len(a), -1).astype(np.float32)[order])
             else:
-                tup = ActionTuple(discrete=a.reshape(-1, 1).astype(np.int32)[order])
+                # 枝が 1 つなら (n,)、複数なら (n, 枝の数) で渡される。どちらも (n, 枝の数) にする
+                tup = ActionTuple(discrete=a.reshape(len(a), -1).astype(np.int32)[order])
             self.envs[i].set_actions(self.behavior, tup)
             self.envs[i].step()
             return self.envs[i].get_steps(self.behavior)

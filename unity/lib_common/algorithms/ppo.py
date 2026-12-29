@@ -81,12 +81,12 @@ def ppo_update(model: nn.Module, optimizer: torch.optim.Optimizer, hp: PPOHyperP
         最後のミニバッチの損失などの記録。
     """
     batch_size = obs.shape[0]
-    minibatch_size = batch_size // hp.num_minibatches
     clipfracs = []
     for _ in range(hp.update_epochs):
         perm = torch.randperm(batch_size, device=obs.device)
-        for start in range(0, batch_size, minibatch_size):
-            mb = perm[start:start + minibatch_size]
+        # num_minibatches 個のほぼ等しい塊に分ける(割り切れるときは batch_size // num_minibatches ずつの従来の区切りと同じ。
+        # 割り切れないとき、従来の区切りは余りの小さな塊を作り、1 個だけの塊では優位度の標準化の標準偏差が NaN になった)
+        for mb in perm.tensor_split(hp.num_minibatches):
             _, new_logp, entropy, new_value = model.get_action_and_value(obs_transform(obs[mb]), actions[mb])
             stats = _minibatch_step(model, optimizer, hp, new_logp, entropy, new_value,
                                     logprobs[mb], advantages[mb], returns[mb], values[mb])
