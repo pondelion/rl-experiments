@@ -47,7 +47,8 @@ public static class ExperimentBuilds
             locationPathName = output,
             target = target,
             targetGroup = group,
-            options = BuildOptions.None,
+            // -cleanBuild: 前回のビルドの途中結果を使わずに作り直す(途中結果を使ったビルドのプレイヤーが、起動の途中で止まったことがあったため)
+            options = Environment.GetCommandLineArgs().Contains("-cleanBuild") ? BuildOptions.CleanBuildCache : BuildOptions.None,
         };
         var report = BuildPipeline.BuildPlayer(options);
         var summary = report.summary;

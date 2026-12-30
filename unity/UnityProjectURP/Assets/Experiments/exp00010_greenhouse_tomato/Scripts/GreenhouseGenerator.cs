@@ -12,7 +12,7 @@ using UnityEngine.Rendering;
 /// - 茎・果柄・ヘタは株ごとに 1 つのメッシュ、葉も株ごとに 1 つのメッシュにまとめる(描画を軽くするため)。
 ///   実だけは 1 個ずつ別の GameObject にする(インスタンスマスクの番号を 1 個ずつ割り当てるため)。
 /// </summary>
-public class GreenhouseGenerator : MonoBehaviour
+public partial class GreenhouseGenerator : MonoBehaviour
 {
     [Header("材質")]
     public Material[] FruitMaterials;  // 熟度の順(緑 → 赤)
@@ -43,12 +43,25 @@ public class GreenhouseGenerator : MonoBehaviour
     ///      どちらかの通路から、列に垂直な向きから 0〜75° ずらして撮る。CloseUpProb の割合で実 1 個の 0.1〜0.3 m 手前から、
     ///      FarProb の割合で列の端の外から通路に沿って遠くを撮る。実の材質の環境の反射(空の映り込み)を切る
     ///      (空が実全体に映り込み、半透明の膜のように見えたため。太陽のハイライトは残る)
+    /// - 3: 版 2 に加えて、実と葉の見た目の幅を広げ、花・つぼみ・収穫後のヘタ・丸まった葉を足す(GreenhouseGeneratorV3.cs)
     /// </summary>
     public int SceneVersion = 1;
     public float EmptyProb = 0.05f;
     public float CloseUpProb = 0.15f;
 
     public float FarProb = 0.1f;
+
+    /// <summary>版 3 以上の場面の、外から決める設定(段 2 のエージェント。既定値は版 3 の作り方)。</summary>
+    public SceneParams P = new SceneParams();
+
+    // 版 3 以上は P の値、版 2 は上の値を使う(版 2 の場面を変えないため)。
+    float EmptyP => SceneVersion >= 3 ? P.empty_prob : EmptyProb;
+    float CloseUpP => SceneVersion >= 3 ? P.closeup_prob : CloseUpProb;
+    float FarP => SceneVersion >= 3 ? P.far_prob : FarProb;
+    float OneRowP => SceneVersion >= 3 ? P.one_row_prob : 0.5f;
+
+    /// <summary>版 3 以上で P.v が 0 以上ならその値、それ以外は a〜b の乱数(版 2・3 と同じ乱数の引き方)。</summary>
+    float ValueOr(float v, System.Random rng, float a, float b) => SceneVersion >= 3 && v >= 0f ? v : Range(rng, a, b);
 
     /// <summary>直前の場面で実を付けた列の番号。</summary>
     public readonly List<int> FruitRowList = new List<int>();
@@ -110,15 +123,8 @@ public class GreenhouseGenerator : MonoBehaviour
         root.SetParent(transform, false);
 
         cylinder = Keep(ProceduralMeshes.Cylinder());
-        // 実とヘタの形は数種類だけ作り、使い回す。
-        tomatoShapes = new Mesh[12];
-        tomatoTop = new float[12];
-        tomatoBottom = new float[12];
-        for (var i = 0; i < tomatoShapes.Length; i++)
-            tomatoShapes[i] = Keep(ProceduralMeshes.Tomato(rng, out tomatoTop[i], out tomatoBottom[i]));
-        calyxShapes = new Mesh[6];
-        for (var i = 0; i < calyxShapes.Length; i++)
-            calyxShapes[i] = Keep(ProceduralMeshes.Calyx(rng));
+        if (SceneVersion >= 3) CreateShapesV3(rng);
+        else CreateShapes(rng);
 
         BuildStructure(rng);
         ChooseFruitRows(seed);
@@ -128,9 +134,24 @@ public class GreenhouseGenerator : MonoBehaviour
             for (var x = -RowHalfLength; x <= RowHalfLength + 1e-3f; x += PlantSpacing)
             {
                 var px = x + Range(rng, -0.08f, 0.08f);
-                BuildPlant(rng, new Vector3(px, 0.15f, RowZ[r] + Range(rng, -0.04f, 0.04f)), aisleDir, FruitRowList.Contains(r));
+                var basePos = new Vector3(px, 0.15f, RowZ[r] + Range(rng, -0.04f, 0.04f));
+                if (SceneVersion >= 3) BuildPlantV3(rng, basePos, aisleDir, FruitRowList.Contains(r));
+                else BuildPlant(rng, basePos, aisleDir, FruitRowList.Contains(r));
             }
         }
+    }
+
+    /// <summary>実とヘタの形(版 1・2)。数種類だけ作り、使い回す。</summary>
+    void CreateShapes(System.Random rng)
+    {
+        tomatoShapes = new Mesh[12];
+        tomatoTop = new float[12];
+        tomatoBottom = new float[12];
+        for (var i = 0; i < tomatoShapes.Length; i++)
+            tomatoShapes[i] = Keep(ProceduralMeshes.Tomato(rng, out tomatoTop[i], out tomatoBottom[i]));
+        calyxShapes = new Mesh[6];
+        for (var i = 0; i < calyxShapes.Length; i++)
+            calyxShapes[i] = Keep(ProceduralMeshes.Calyx(rng));
     }
 
     /// <summary>
@@ -147,8 +168,8 @@ public class GreenhouseGenerator : MonoBehaviour
         }
         var rng = MakeRng(seed, 1000);
         var u = rng.NextDouble();
-        if (u < EmptyProb) return;
-        var n = u < EmptyProb + 0.5 * (1 - EmptyProb) ? 1 : 2 + rng.Next(2);
+        if (u < EmptyP) return;
+        var n = u < EmptyP + OneRowP * (1 - EmptyP) ? 1 : 2 + rng.Next(2);
         var rows = new List<int>();
         for (var r = 0; r < RowZ.Length; r++) rows.Add(r);
         for (var i = 0; i < n; i++)
@@ -228,9 +249,9 @@ public class GreenhouseGenerator : MonoBehaviour
     void PlaceCameraV2(System.Random rng)
     {
         var cam = TargetCamera.transform;
-        TargetCamera.fieldOfView = Range(rng, 50f, 70f);
+        TargetCamera.fieldOfView = ValueOr(P.fov, rng, 50f, 70f);
         var u = rng.NextDouble();
-        if (u >= CloseUpProb && u < CloseUpProb + FarProb)
+        if (u >= CloseUpP && u < CloseUpP + FarP)
         {
             // 遠景: 実の列が向く通路の、列の端の外 1〜6 m・高さ 0.8〜2.5 m から、通路に沿って(水平 ±25°)奥を見る
             var aisles = new List<float> { RowZ[0] - 0.8f };
@@ -247,7 +268,7 @@ public class GreenhouseGenerator : MonoBehaviour
             cam.SetPositionAndRotation(fp, Quaternion.LookRotation(ft - fp, Vector3.up));
             return;
         }
-        if (Fruits.Count > 0 && u < CloseUpProb)
+        if (Fruits.Count > 0 && u < CloseUpP)
         {
             var f = Fruits[rng.Next(Fruits.Count)];
             var center = 0.5f * (f.Calyx + f.Blossom);
@@ -261,8 +282,9 @@ public class GreenhouseGenerator : MonoBehaviour
         var r = FruitRowList.Count > 0 ? FruitRowList[rng.Next(FruitRowList.Count)] : rng.Next(RowZ.Length);
         var front = rng.NextDouble() < 0.5;
         var n = FaceDir(r) * (front ? 1f : -1f);  // 列からカメラの通路への向き
-        var d = Range(rng, 0.45f, 1.1f) + (front ? 0f : Mathf.Abs(RowZ[r ^ 1] - RowZ[r]));
-        var p = new Vector3(Range(rng, -2f, 2f), Range(rng, 0.6f, 1.8f), RowZ[r] + n.z * d);
+        var d = ValueOr(P.cam_dist, rng, 0.45f, 1.1f) + (front ? 0f : Mathf.Abs(RowZ[r ^ 1] - RowZ[r]));
+        var px = Range(rng, -2f, 2f);
+        var p = new Vector3(px, ValueOr(P.cam_height, rng, 0.6f, 1.8f), RowZ[r] + n.z * d);
         var yaw = Range(rng, -75f, 75f);
         var target = p + Quaternion.Euler(0f, yaw, 0f) * -n * (d / Mathf.Cos(yaw * Mathf.Deg2Rad));
         target.y = Range(rng, 0.5f, 1.6f);
@@ -279,7 +301,8 @@ public class GreenhouseGenerator : MonoBehaviour
     /// </summary>
     void ApplyWeather(System.Random rng)
     {
-        Weather = WeatherNames[rng.Next(WeatherNames.Length)];
+        Weather = WeatherNames[SceneVersion >= 3 && P.weather != null && P.weather.Length == WeatherNames.Length
+            ? Pick(rng, P.weather) : rng.Next(WeatherNames.Length)];
         // 空の材質はアセットを書き換えないよう、実行時の複製を使う。
         if (skyMat == null && RenderSettings.skybox != null)
         {
@@ -311,7 +334,7 @@ public class GreenhouseGenerator : MonoBehaviour
                 break;
         }
         Sun.transform.rotation = Quaternion.Euler(elevation, Range(rng, 0f, 360f), 0f);
-        Sun.intensity = intensity;
+        Sun.intensity = intensity * (SceneVersion >= 3 ? P.sun_scale : 1f);
         Sun.color = light;
         Sun.shadowStrength = shadow;
         if (skyMat != null)
@@ -494,10 +517,12 @@ public class GreenhouseGenerator : MonoBehaviour
     /// <summary>
     /// 果房 1 つ。果房の軸(花梗)が茎から通路側へ出て、そこに 3〜6 個の実が果柄で吊り下がる。
     /// 実は付け根に近い(元の)方ほど熟している。
+    /// 実の数は nMin 以上 nMax 未満、半径は rMin〜rMax [m]。bare のときは収穫済みとして、ヘタと果柄だけを作る(版 3)。
     /// </summary>
-    void BuildTruss(System.Random rng, Vector3 start, Vector3 dir, float baseRipeness, List<CombineInstance> stem)
+    void BuildTruss(System.Random rng, Vector3 start, Vector3 dir, float baseRipeness, List<CombineInstance> stem,
+                    int nMin = 3, int nMax = 7, float rMin = 0.026f, float rMax = 0.038f, bool bare = false)
     {
-        var n = rng.Next(3, 7);
+        var n = rng.Next(nMin, nMax);
         var side = Vector3.Cross(Vector3.up, dir).normalized;
         var p = start;
         var heading = dir;
@@ -507,7 +532,7 @@ public class GreenhouseGenerator : MonoBehaviour
         points.Add(p);
         for (var k = 0; k < n; k++)
         {
-            var radius = Range(rng, 0.026f, 0.038f);
+            var radius = Range(rng, rMin, rMax);
             // 隣の実と重ならないよう、半径に応じて先へ進める。
             heading = (Quaternion.Euler(0f, Range(rng, -15f, 15f), 0f) * heading).normalized;
             p += heading * (radius * 1.6f + 0.01f) - Vector3.up * (0.01f + 0.006f * k);
@@ -524,6 +549,7 @@ public class GreenhouseGenerator : MonoBehaviour
 
             stem.Add(Part(cylinder, ProceduralMeshes.Segment(calyxPoint, attach, 0.0018f)));
             stem.Add(Part(calyxShapes[rng.Next(calyxShapes.Length)], Matrix4x4.TRS(calyxPoint, rotation, Vector3.one * radius * 0.7f)));
+            if (bare) continue;
 
             var ripeness = Mathf.Clamp01(baseRipeness + 0.12f * (1f - (float)k / n) + Range(rng, -0.05f, 0.05f));
             var go = new GameObject($"Tomato_{Fruits.Count + 1}");
@@ -532,7 +558,7 @@ public class GreenhouseGenerator : MonoBehaviour
             go.transform.localScale = Vector3.one * radius;
             go.AddComponent<MeshFilter>().sharedMesh = tomatoShapes[shape];
             var mr = go.AddComponent<MeshRenderer>();
-            mr.sharedMaterial = FruitMats()[Mathf.RoundToInt(ripeness * (FruitMaterials.Length - 1))];
+            mr.sharedMaterial = SceneVersion >= 3 ? FruitMatV3(rng, ripeness) : FruitMats()[Mathf.RoundToInt(ripeness * (FruitMaterials.Length - 1))];
             var info = go.AddComponent<TomatoInstance>();
             info.Id = Fruits.Count + 1;
             info.Ripeness = ripeness;
@@ -560,6 +586,17 @@ public class GreenhouseGenerator : MonoBehaviour
     static CombineInstance Part(Mesh mesh, Matrix4x4 m) => new CombineInstance { mesh = mesh, transform = m };
 
     static float Range(System.Random rng, float a, float b) => a + (b - a) * (float)rng.NextDouble();
+
+    /// <summary>重み w に比例する確率で番号を 1 つ選ぶ。</summary>
+    static int Pick(System.Random rng, float[] w)
+    {
+        var total = 0f;
+        foreach (var x in w) total += Mathf.Max(0f, x);
+        var u = (float)rng.NextDouble() * total;
+        for (var i = 0; i < w.Length; i++)
+            if ((u -= Mathf.Max(0f, w[i])) < 0f) return i;
+        return w.Length - 1;
+    }
 
     void AddCombined(string name, List<CombineInstance> parts, Material mat)
     {

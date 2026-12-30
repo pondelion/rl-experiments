@@ -12,7 +12,8 @@ using UnityEngine;
 ///     GreenhouseTomato.exe -batchmode -streamHost 127.0.0.1 -streamPort 5600
 ///
 /// やりとり(数はすべて little endian の 32 bit 整数。Python が求め、Unity が 1 フレームを返すのを繰り返す):
-/// - Python → Unity: [長さ][JSON]。JSON は {"seed": 場面の seed, "depth": 奥行きも送るか, "version": 場面の作り方の版}
+/// - Python → Unity: [長さ][JSON]。JSON は {"seed": 場面の seed, "depth": 奥行きも送るか, "version": 場面の作り方の版,
+///   "scene": 版 3 以上の場面の設定(SceneParams。省いた項目は版 3 の既定値)}
 /// - Unity → Python: [長さ][ラベルの JSON][幅][高さ][RGB (高さ × 幅 × 3 バイト)][番号 (高さ × 幅 × 2 バイト)][奥行き (depth のときだけ、高さ × 幅 × 2 バイト)]
 ///   画像の行は下の行から順(Unity のテクスチャの並び)。上限を超える実が写るカメラしか見つからなかったときは、
 ///   ラベルの JSON を {"ok": false} にし、幅・高さを 0 にして画像を送らない。
@@ -69,6 +70,7 @@ public class GreenhouseStreamClient : MonoBehaviour
             }
 
             Generator.SceneVersion = Mathf.Max(1, req.version);
+            Generator.P = req.scene ?? new SceneParams();
             Generator.Generate(req.seed);
             GroundTruthCapture.Frame frame = null;
             for (var attempt = 0; frame == null && attempt < MaxAttempts; attempt++)
@@ -118,5 +120,6 @@ public class GreenhouseStreamClient : MonoBehaviour
         public int seed;
         public bool depth;
         public int version;  // 場面の作り方の版(GreenhouseGenerator.SceneVersion。無いときは 1)
+        public SceneParams scene = new SceneParams();  // 版 3 以上の場面の設定(無いときは版 3 の既定値)
     }
 }

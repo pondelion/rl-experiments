@@ -42,7 +42,7 @@ def _recv_int(sock: socket.socket) -> int:
     return struct.unpack("<i", _recv_exact(sock, 4))[0]
 
 
-def request_frame(sock: socket.socket, seed: int, depth: bool = False, version: int = 1) -> dict | None:
+def request_frame(sock: socket.socket, seed: int, depth: bool = False, version: int = 1, scene: dict | None = None) -> dict | None:
     """1 フレームを求めて受け取る。
 
     Args:
@@ -50,12 +50,13 @@ def request_frame(sock: socket.socket, seed: int, depth: bool = False, version: 
         seed: 場面の seed。
         depth: 奥行きも受け取るか。
         version: 場面の作り方の版(GreenhouseGenerator.SceneVersion)。
+        scene: 版 3 以上の場面の設定(Unity の SceneParams の項目名と値。省いた項目は版 3 の既定値)。
 
     Returns:
-        {"seed", "label"(ラベルの JSON の dict), "image"(H, W, 3) uint8, "ids"(H, W) uint16, "depth"(H, W) uint16 [mm](depth のとき)}。
+        {"seed", "scene"(渡した設定), "label"(ラベルの JSON の dict), "image"(H, W, 3) uint8, "ids"(H, W) uint16, "depth"(H, W) uint16 [mm](depth のとき)}。
         上限を超える実が写るカメラしか見つからなかったときは None。
     """
-    req = json.dumps({"seed": seed, "depth": depth, "version": version}).encode()
+    req = json.dumps({"seed": seed, "depth": depth, "version": version, **({"scene": scene} if scene else {})}).encode()
     sock.sendall(struct.pack("<i", len(req)) + req)
     label = json.loads(_recv_exact(sock, _recv_int(sock)))
     w, h = _recv_int(sock), _recv_int(sock)
@@ -64,7 +65,7 @@ def request_frame(sock: socket.socket, seed: int, depth: bool = False, version: 
     # 行は下から順なので上下を反転する: (H, W, ...) の 0 行目を画像の一番上にする
     image = np.frombuffer(_recv_exact(sock, h * w * 3), np.uint8).reshape(h, w, 3)[::-1]
     ids = np.frombuffer(_recv_exact(sock, h * w * 2), "<u2").reshape(h, w)[::-1]
-    out = {"seed": seed, "label": label, "image": np.ascontiguousarray(image), "ids": np.ascontiguousarray(ids)}
+    out = {"seed": seed, "scene": scene, "label": label, "image": np.ascontiguousarray(image), "ids": np.ascontiguousarray(ids)}
     if depth:
         out["depth"] = np.ascontiguousarray(np.frombuffer(_recv_exact(sock, h * w * 2), "<u2").reshape(h, w)[::-1])
     return out
@@ -86,11 +87,13 @@ class FrameStream:
         log_dir: プレイヤーのログを書く場所(WSL のパス)。
         port: 待ち受けるポート。
         version: 場面の作り方の版。
+        scene_fn: seed を受け取り、その場面の設定(request_frame の scene)を返す関数。None なら設定を渡さない。
     """
 
     def __init__(self, exe: Path, players: int, seeds: Iterator[int], on_frame: Callable[[dict], None], log_dir: Path,
-                 port: int = 5600, extra_args: tuple[str, ...] = ("-batchmode",), version: int = 1):
-        self.on_frame, self.stop, self.version = on_frame, threading.Event(), version
+                 port: int = 5600, extra_args: tuple[str, ...] = ("-batchmode",), version: int = 1,
+                 scene_fn: Callable[[int], dict | None] | None = None):
+        self.on_frame, self.stop, self.version, self.scene_fn = on_frame, threading.Event(), version, scene_fn
         self._seeds, self._seed_lock = seeds, threading.Lock()
         self.received, self.failed = 0, 0
         # 待ち受けのソケットは終わるまで閉じない(WSL2 では、繋いだ後に待ち受けを閉じると、Windows からの接続のデータが届かなくなった)
@@ -115,7 +118,8 @@ class FrameStream:
     def _loop(self, conn: socket.socket) -> None:
         with conn:
             while not self.stop.is_set():
-                frame = request_frame(conn, self._next_seed(), version=self.version)
+                seed = self._next_seed()
+                frame = request_frame(conn, seed, version=self.version, scene=self.scene_fn(seed) if self.scene_fn else None)
                 if frame is None:
                     self.failed += 1
                     continue

@@ -14,6 +14,11 @@ public class GreenhouseDemo : MonoBehaviour
     public const int SeedBase = 10_000_000;
     public float MoveSpeed = 1.5f;  // 移動の速さ [m/s]
     public float LookSpeed = 2f;    // マウスの動き 1 単位あたりの回転 [度]
+    /// <summary>
+    /// 場面の設定の候補(空なら生成器の P をそのまま使う)。場面ごとにこの中から 1 つを選ぶ。
+    /// 段 2a のモデルのビルドで、学習中に方策が選んだ設定(ラウンドごと)を入れる(GreenhouseBuilder.BuildWebVariant)。
+    /// </summary>
+    public SceneParams[] ParamSets = new SceneParams[0];
     float autoInterval, nextAuto, fps;
     bool freeCamera;
     float yaw, pitch;
@@ -27,6 +32,7 @@ public class GreenhouseDemo : MonoBehaviour
     /// <summary>新しい seed で場面とカメラ・天候・地面を作り直す。</summary>
     public void NextScene()
     {
+        if (ParamSets.Length > 0) Generator.P = ParamSets[rng.Next(ParamSets.Length)];
         Generator.Seed = SeedBase + rng.Next(0, 1_000_000_000);
         Generator.Generate(Generator.Seed);
         Generator.RandomizeView(Generator.Seed);
@@ -87,7 +93,7 @@ public class GreenhouseDemo : MonoBehaviour
 
     void OnGUI()
     {
-        GUI.Label(new Rect(6, 4, 520, 20), $"{fps:F0} fps  seed {Generator.Seed}" +
+        GUI.Label(new Rect(6, 4, 520, 20), $"{fps:F0} fps  seed {Generator.Seed}  scene v{Generator.SceneVersion}" +
                   (freeCamera ? "  (left drag: look  WASD: move  Q/E: down/up  Shift: fast)" : ""));
     }
 }

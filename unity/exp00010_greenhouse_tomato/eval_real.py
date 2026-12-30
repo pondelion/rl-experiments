@@ -38,29 +38,35 @@ DATA = EXP_DIR.parent / "data" / "laboro_tomato" / "laboro_tomato"
 TO_CLASS = {"fully_ripened": 2, "half_ripened": 1, "green": 0}  # Laboro の熟度 → この exp のクラスの番号(緑・色づき始め・赤)
 
 
-def load_real(split: str, n: int | None, long_side: int, seed: int = 0) -> tuple[list[np.ndarray], COCO]:
+def load_real(split: str, n: int | None, long_side: int, seed: int = 0, val_n: int = 150) -> tuple[list[np.ndarray], COCO]:
     """Laboro Tomato の画像と正解を読む。
 
     Args:
-        split: "val"(train から n 枚を選ぶ)か "test"。
-        n: val の枚数。
+        split: "val"(train から n 枚を選ぶ)、"reward"(train のうち val_n 枚の val に入らなかった残りから n 枚を選ぶ。
+            段 2a の方策の報酬に使い、val・test と重ならない)か "test"。
+        n: val・reward の枚数。
         long_side: 縮めた後の長い辺の画素数。
-        seed: val を選ぶ乱数の種。
+        seed: val を選ぶ乱数の種(reward は残りから seed + 1 で選ぶ)。
+        val_n: reward のときに除く val の枚数。
 
     Returns:
         (RGB の画像の並び, 縮めた正解の COCO。image_id は並びの番号、カテゴリーはこの exp の 3 クラス)。
     """
-    src = json.load(open(DATA / "annotations" / f"{'train' if split == 'val' else 'test'}.json"))
+    src = json.load(open(DATA / "annotations" / f"{'test' if split == 'test' else 'train'}.json"))
     imgs = sorted(src["images"], key=lambda im: im["id"])
     if split == "val":
         imgs = sorted(random.Random(seed).sample(imgs, n), key=lambda im: im["id"])
+    elif split == "reward":
+        val_ids = {im["id"] for im in random.Random(seed).sample(imgs, val_n)}
+        rest = [im for im in imgs if im["id"] not in val_ids]
+        imgs = sorted(random.Random(seed + 1).sample(rest, n), key=lambda im: im["id"])
     cat = {c["id"]: TO_CLASS[c["name"][2:]] for c in src["categories"]}  # "b_fully_ripened" → "fully_ripened"
     by_img = {}
     for a in src["annotations"]:
         by_img.setdefault(a["image_id"], []).append(a)
     images, gt_imgs, gt_anns = [], [], []
     for k, im in enumerate(imgs):
-        rgb = cv2.cvtColor(cv2.imread(str(DATA / ("train" if split == "val" else "test") / im["file_name"])), cv2.COLOR_BGR2RGB)
+        rgb = cv2.cvtColor(cv2.imread(str(DATA / ("test" if split == "test" else "train") / im["file_name"])), cv2.COLOR_BGR2RGB)
         assert rgb.shape[:2] == (im["height"], im["width"]), (im["file_name"], rgb.shape)  # 画像の向きが正解と合うか
         s = long_side / max(rgb.shape[:2])
         rgb = cv2.resize(rgb, (round(rgb.shape[1] * s), round(rgb.shape[0] * s)), interpolation=cv2.INTER_AREA)
@@ -74,6 +80,13 @@ def load_real(split: str, n: int | None, long_side: int, seed: int = 0) -> tuple
     gt.dataset = {"images": gt_imgs, "annotations": gt_anns, "categories": [{"id": i + 1, "name": c} for i, c in enumerate(T.CLASSES)]}
     gt.createIndex()
     return images, gt
+
+
+def unlabeled_real_files(val_n: int = 150, seed: int = 0) -> list[Path]:
+    """段 2b で正解なしに使う実写の画像: Laboro の train のうち、実写の val(load_real と同じ選び方)に入らない全部。test は使わない。"""
+    imgs = sorted(json.load(open(DATA / "annotations" / "train.json"))["images"], key=lambda im: im["id"])
+    val_ids = {im["id"] for im in random.Random(seed).sample(imgs, val_n)}
+    return [DATA / "train" / im["file_name"] for im in imgs if im["id"] not in val_ids]
 
 
 @torch.no_grad()

@@ -14,7 +14,10 @@ backbone は DINOv3 の ConvNeXt-T の学習済みの重み、残りはゼロか
 評価: COCO の mask AP(1 枚あたりの予測は 100 個まで)を、EMA のモデルで val・test の両方で測る。一番良い時点は val の mask AP で選び、
 最後にその時点の重みで test を測って報告する。
 --scene-version で学習の場面の作り方の版を選ぶ(val・test は版 1 のまま。版 2 の val と、--real-val-n で実写の val も追加で測る。
-実写の val で一番良い時点の重みは best_real.pt に別に保存する)。
+実写の val のクラスを区別しない mask AP で一番良い時点の重みは best_real.pt に別に保存する)。
+--teacher ppo で段 2a(scene_teacher.py): --teacher-round 回の更新ごとに、PPO の方策が場面の分布(SceneParams)を選び直し、
+入れ物を空にしてその分布のフレームだけで学習する。報酬は報酬用の実写(--reward-n 枚。実写の val・test と重ならない)での伸び。
+--scene-policies で段 2b: scene_policy.py で学んだ方策(実写との近さ・多様さ)を、場面ごとにランダムに選んで場面の設定を引く。
 
 使い方(リポジトリ直下で):
     .venv/bin/python -u unity/exp00010_greenhouse_tomato/train_seg.py --name gtr_light_cnxtt_dinov3_stream_random_200k \\
@@ -203,6 +206,10 @@ class FrameBuffer:
         with self.lock:
             return random.choices(self.frames, k=n)
 
+    def clear(self) -> None:
+        with self.lock:
+            self.frames.clear()
+
     def __len__(self) -> int:
         return len(self.frames)
 
@@ -251,8 +258,19 @@ def main() -> None:
                         "1 以外のときは、その版の val(seed は val と同じ)も測る")
     p.add_argument("--real-val-n", type=int, default=0,
                    help="0 より大きいと、評価のたびに実写の val(Laboro Tomato の train から選んだこの枚数。eval_real.py)も測り、"
-                        "その mask AP が一番良い時点の重みを best_real.pt にも保存する")
+                        "そのクラスを区別しない mask AP が一番良い時点の重みを best_real.pt にも保存する")
+    p.add_argument("--teacher", choices=["none", "ppo"], default="none",
+                   help="ppo: 段 2a。--teacher-round 回の更新ごとに、報酬用の実写での伸びを報酬に PPO の方策が場面の分布を選ぶ"
+                        "(scene_teacher.py。--scene-version 3 以上と --real-val-n が要る)")
+    p.add_argument("--scene-policies", type=Path, nargs="+", default=None,
+                   help="段 2b: scene_policy.py が保存した方策(policy_A.pt など)。場面ごとにどれかを seed で等確率に選び、"
+                        "その方策の分布から場面の設定を引く(--scene-version 3 以上が要る)")
+    p.add_argument("--teacher-round", type=int, default=125, help="方策が場面の分布を選び直す間隔(更新の回数)")
+    p.add_argument("--teacher-rollout", type=int, default=10, help="方策を 1 回更新するまでのラウンドの数")
+    p.add_argument("--reward-n", type=int, default=150, help="報酬用の実写の枚数(Laboro の train のうち実写の val に入らない残りから)")
     args = p.parse_args()
+    assert args.teacher == "none" or (args.scene_version >= 3 and args.real_val_n > 0)
+    assert not args.scene_policies or (args.scene_version >= 3 and args.teacher == "none")
 
     torch.manual_seed(0)
     random.seed(0)
@@ -281,7 +299,14 @@ def main() -> None:
     if args.real_val_n > 0:
         from eval_real import evaluate_real, load_real  # eval_real は train_seg を読み込むので、ここで読む
         real_val = load_real("val", args.real_val_n, 1280)
+    teacher = reward_set = None
+    if args.teacher == "ppo":
+        from scene_teacher import SceneTeacher, ap_obs
+        teacher = SceneTeacher(rollout=args.teacher_rollout)
+        reward_set = load_real("reward", args.reward_n, 1280, val_n=args.real_val_n)
+        extra_sets_info = {"reward": len(reward_set[0]), "reward_instances": len(reward_set[1].anns)}
     log(hist, {"event": "eval_sets", "val": len(val), "test": len(test), "seconds": round(time.time() - t0, 1),
+               **(extra_sets_info if teacher else {}),
                "val_instances": len(gt_val.anns), "test_instances": len(gt_test.anns),
                **{f"{k}_instances": len(g.anns) for k, (_, g) in extra_sets.items()},
                **({"real_val": len(real_val[0]), "real_val_instances": len(real_val[1].anns)} if real_val else {})})
@@ -295,7 +320,18 @@ def main() -> None:
 
     # 3. 学習のフレームを受け取り始める(seed は 0 からの連番。同じ場面を 2 回作らない)。
     buffer = FrameBuffer(args.buffer)
-    stream = FrameStream(seeds=itertools.count(0), on_frame=buffer.put, version=args.scene_version, **stream_kwargs)
+    if teacher:
+        # 前のラウンドの設定で求めて、ラウンドが変わった後に届いたフレームは捨てる(学習はいまの分布のフレームだけにする)
+        on_frame = lambda f: buffer.put(f) if teacher.seed_round.get(f["seed"]) == teacher.round else None  # noqa: E731
+        stream = FrameStream(seeds=itertools.count(0), on_frame=on_frame, version=args.scene_version,
+                             scene_fn=teacher.scene_fn, **stream_kwargs)
+    elif args.scene_policies:
+        from scene_teacher import PolicyMixScenes
+        mix = PolicyMixScenes(args.scene_policies)
+        stream = FrameStream(seeds=itertools.count(0), on_frame=buffer.put, version=args.scene_version,
+                             scene_fn=mix.scene_fn, **stream_kwargs)
+    else:
+        stream = FrameStream(seeds=itertools.count(0), on_frame=buffer.put, version=args.scene_version, **stream_kwargs)
     while len(buffer) < args.min_fill:
         time.sleep(1)
     tf = train_transforms(SIZE)
@@ -309,7 +345,37 @@ def main() -> None:
     t_start, t_rec, recv_rec = time.time(), time.time(), stream.received
     pending = next_batch()
     total = args.max_steps or args.steps
+    prev_ap = 0.0  # 前のラウンドの初めの、報酬用の実写での AP(点)
+
+    def teacher_step(step: int, done: bool = False) -> None:
+        """ラウンドの境目: 報酬用の実写で測り、前のラウンドの報酬を渡し、次のラウンドの分布を選んで入れ物を入れ替える。"""
+        nonlocal prev_ap
+        t = time.time()
+        # 学習中の重みで測る(EMA は 1 ラウンドの間の変化がとても小さく、行動の良し悪しが報酬に出にくい)
+        ap = evaluate_real(model, *reward_set)["mask_agnostic"]
+        first = teacher.round < 0
+        reward = 0.0 if first else 100 * ap["AP"] - prev_ap
+        obs = ap_obs(step / total, ap, reward)
+        rec = {"event": "teacher", "step": step, "round": teacher.round, "reward": round(reward, 3),
+               **{f"reward_set_{k}": ap[k] for k in ["AP", "AP50", "APs", "APm", "APl"]},
+               "eval_seconds": round(time.time() - t, 1)}
+        if not first:
+            rec["ppo"] = teacher.give_reward(reward, obs, done)
+        prev_ap = 100 * ap["AP"]
+        if not done:
+            rec["params"] = teacher.act(obs)
+            buffer.clear()
+            t = time.time()
+            while len(buffer) < args.min_fill:
+                time.sleep(0.5)
+            rec["fill_seconds"] = round(time.time() - t, 1)
+        log(hist, rec)
+
     for step in range(total):
+        if teacher and step % args.teacher_round == 0:
+            pending.result()  # 前のラウンドのフレームで作ったまとめは使わない
+            teacher_step(step)
+            pending = next_batch()
         model.train()
         samples, pending = pending.result(), next_batch()  # 次のまとめを、この更新の間に作っておく
         used += len(samples)
@@ -359,11 +425,15 @@ def main() -> None:
             if rv["mask"]["AP"] > best:
                 best = rv["mask"]["AP"]
                 torch.save(ckpt, run_dir / "best.pt")
-            if real_val and extra["real_val"]["mask"]["AP"] > best_real:
-                best_real = extra["real_val"]["mask"]["AP"]
-                torch.save(ckpt | {"real_val_mask_AP": best_real}, run_dir / "best_real.pt")
+            # 実写はクラスを区別しない mask AP で選ぶ(Laboro の熟度のクラスは赤い部分の割合で分けてあり、この exp のクラスと定義が違うため)
+            if real_val and extra["real_val"]["mask_agnostic"]["AP"] > best_real:
+                best_real = extra["real_val"]["mask_agnostic"]["AP"]
+                torch.save(ckpt | {"real_val_mask_agnostic_AP": best_real}, run_dir / "best_real.pt")
             torch.cuda.empty_cache()
 
+    if teacher:
+        teacher_step(total, done=True)  # 最後のラウンドの報酬を記録する
+        torch.save({"model": teacher.model.state_dict(), "params": teacher.params}, run_dir / "teacher.pt")
     stream.close()
     # 4. 一番良い時点(val の mask AP)の重みで test を測る。
     ckpt = torch.load(run_dir / "best.pt", map_location="cuda", weights_only=False)

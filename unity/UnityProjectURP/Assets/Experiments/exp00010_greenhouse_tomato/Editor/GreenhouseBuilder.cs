@@ -219,6 +219,49 @@ public static class GreenhouseBuilder
         return m;
     }
 
+    /// <summary>
+    /// Web のデモのビルドを、場面の作り方の版と設定を決めて作る(バッチ用。モデルごとに、そのモデルを学習した場面のビルドを作るため)。
+    /// シーンの生成器の SceneVersion と、デモの場面の設定の候補(GreenhouseDemo.ParamSets)を一時的に書き換えて保存し、
+    /// ExperimentBuilds.BuildWeb でビルドしてから元に戻す。
+    ///     Unity.exe -batchmode -quit -projectPath ... -executeMethod GreenhouseBuilder.BuildWebVariant
+    ///               -scene &lt;ScenePath&gt; -output &lt;出力先&gt; -sceneVersion 3 [-sceneParams &lt;{"items": [SceneParams, ...]} の JSON のファイル&gt;]
+    /// </summary>
+    public static void BuildWebVariant()
+    {
+        var scene = EditorSceneManager.OpenScene(ScenePath);
+        var gen = UnityEngine.Object.FindFirstObjectByType<GreenhouseGenerator>();
+        var demo = UnityEngine.Object.FindFirstObjectByType<GreenhouseDemo>();
+        var (version, sets) = (gen.SceneVersion, demo.ParamSets);
+        gen.SceneVersion = int.Parse(GetArg("-sceneVersion") ?? "1");
+        var json = GetArg("-sceneParams");
+        demo.ParamSets = json != null ? JsonUtility.FromJson<ParamSetList>(File.ReadAllText(json)).items : new SceneParams[0];
+        Debug.Log($"[GreenhouseBuilder] scene version {gen.SceneVersion}, {demo.ParamSets.Length} param sets");
+        EditorUtility.SetDirty(gen);
+        EditorUtility.SetDirty(demo);
+        EditorSceneManager.SaveScene(scene);
+        try
+        {
+            ExperimentBuilds.BuildWeb();
+        }
+        finally
+        {
+            // ビルドの間にシーンが読み込み直されて、上の gen・demo は使えなくなるので、開き直して戻す
+            scene = EditorSceneManager.OpenScene(ScenePath);
+            gen = UnityEngine.Object.FindFirstObjectByType<GreenhouseGenerator>();
+            demo = UnityEngine.Object.FindFirstObjectByType<GreenhouseDemo>();
+            (gen.SceneVersion, demo.ParamSets) = (version, sets);
+            EditorUtility.SetDirty(gen);
+            EditorUtility.SetDirty(demo);
+            EditorSceneManager.SaveScene(scene);
+        }
+    }
+
+    [Serializable]
+    class ParamSetList
+    {
+        public SceneParams[] items;
+    }
+
     static string GetArg(string name)
     {
         var args = Environment.GetCommandLineArgs();

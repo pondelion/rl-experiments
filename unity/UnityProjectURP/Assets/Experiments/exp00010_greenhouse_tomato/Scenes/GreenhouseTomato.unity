@@ -327,6 +327,26 @@ MonoBehaviour:
   RowHalfLength: 4
   PlantSpacing: 0.5
   FruitRows: 1
+  SceneVersion: 1
+  EmptyProb: 0.05
+  CloseUpProb: 0.15
+  FarProb: 0.1
+  P:
+    one_row_prob: 0.5
+    empty_prob: 0.05
+    closeup_prob: 0.15
+    far_prob: 0.1
+    weather: []
+    cherry_prob: 0.3
+    harvested_prob: 0.5
+    curled_prob: 0.08
+    yellow_max: 0.6
+    deleaf_max: 1.1
+    ripeness_shift: 0
+    sun_scale: 1
+    cam_dist: -1
+    cam_height: -1
+    fov: -1
   TargetCamera: {fileID: 1558197761}
   Sun: {fileID: 97801724}
   GroundColors:
@@ -458,6 +478,9 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::GreenhouseDemo
   Generator: {fileID: 503294051}
+  MoveSpeed: 1.5
+  LookSpeed: 2
+  ParamSets: []
 --- !u!4 &929443669
 Transform:
   m_ObjectHideFlags: 0

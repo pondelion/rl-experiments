@@ -12,7 +12,7 @@ import { createSession, fetchWithProgress } from "./lib/runtime.js";
 import { cameraVideo, canvasVideo, captureElement, embedYouTube, fileVideo, imageFile, parseYouTubeId } from "./lib/sources.js";
 
 const $ = (id) => document.getElementById(id);
-const state = { registry: null, task: null, model: null, source: "youtube", running: false, stopSource: null, unity: null };
+const state = { registry: null, task: null, model: null, source: "youtube", running: false, stopSource: null, unity: null, unityBuild: null };
 const sessions = new Map(); // モデルの id → {session, backend, task}(読み込みは 1 回だけ)
 
 /** @param {string} text 状態の表示。 */
@@ -125,15 +125,15 @@ async function init(registryUrl) {
   document.querySelectorAll(".tab").forEach((b) => { b.onclick = () => selectSource(b.dataset.source); });
   $("yt-load").onclick = loadYouTube;
   $("unity-load").onclick = loadUnity;
-  $("unity-next").onclick = () => state.unity?.SendMessage(state.registry.unity.target, "NextScene");
-  $("unity-auto").onchange = () => state.unity?.SendMessage(state.registry.unity.target, "SetAutoInterval", $("unity-auto").value);
+  $("unity-next").onclick = () => state.unity?.SendMessage(unityConfig().target, "NextScene");
+  $("unity-auto").onchange = () => state.unity?.SendMessage(unityConfig().target, "SetAutoInterval", $("unity-auto").value);
   $("unity-free").onchange = () => {
     const on = $("unity-free").checked;
     if (on) { // 自動で場面を変えると、動かしたカメラも作り直されるので止める
       $("unity-auto").value = "0";
       $("unity-auto").onchange();
     }
-    state.unity?.SendMessage(state.registry.unity.target, "SetFreeCamera", on ? "1" : "0");
+    state.unity?.SendMessage(unityConfig().target, "SetFreeCamera", on ? "1" : "0");
     if (on) $("unity-canvas").focus();
   };
   $("start").onclick = start;
@@ -155,9 +155,25 @@ function selectTask(id) {
 function selectModel(id) {
   cleanupIdle(); // 前のモデルの静止画の描き直しを止める
   state.model = state.task.models.find((m) => m.id === id);
-  $("model-info").textContent = `${state.model.info}(クラス: ${state.model.classes.join(", ")})`;
+  const u = unityConfig();
+  $("model-info").textContent = `${state.model.info}(クラス: ${state.model.classes.join(", ")})` +
+    (u ? `。Unity の場面: ${u.info}` : "");
   $("threshold").value = state.model.score_threshold;
   $("threshold").oninput();
+  // Unity の場面を読み込み済みで、このモデルの場面のビルドが違うなら、読み込み直す(モデルごとに、学習に使った場面のビルドを使う)
+  if (state.unity && state.unityBuild !== u?.build_url) {
+    if (state.running) stop();
+    Promise.resolve(quitUnity()).then(loadUnity); // 前のビルドが止まってから読み込む
+  }
+}
+
+/**
+ * 今のモデルの Unity の場面の設定: registry の unity に、モデルの unity(あれば)を上書きしたもの(exp00010 で足した)。
+ * @returns {object|undefined}
+ */
+function unityConfig() {
+  const base = state.registry.unity;
+  return base && { ...base, ...(state.model?.unity ?? {}) };
 }
 
 /** @param {"youtube"|"file"|"camera"} name 入手先。 */
@@ -184,7 +200,7 @@ function loadYouTube() {
  * 読み込み中は、入力の欄の下の状態の表示に進み具合を出す。
  */
 function loadUnity() {
-  const u = state.registry.unity;
+  const u = unityConfig();
   if (state.unity || !u) return;
   $("unity-load").disabled = true;
   const view = $("input-view");
@@ -206,6 +222,7 @@ function loadUnity() {
   const launch = () => createUnityInstance($("unity-canvas"), config, (p) => status(`Unity を読み込み中… ${Math.round(p * 100)}%`))
     .then((instance) => {
       state.unity = instance;
+      state.unityBuild = u.build_url;
       $("unity-next").disabled = false;
       $("unity-auto").disabled = false;
       $("unity-free").disabled = false;
@@ -222,7 +239,10 @@ function loadUnity() {
   document.body.appendChild(script);
 }
 
-/** Unity の場面を止める(入手先を変えたとき)。 */
+/**
+ * Unity の場面を止める(入手先・場面のビルドの違うモデルに変えたとき)。
+ * @returns {Promise|undefined} 止め終わる Promise(読み込んでいなければ undefined)。
+ */
 function quitUnity() {
   if (!state.unity) return;
   const instance = state.unity;
@@ -231,7 +251,7 @@ function quitUnity() {
   $("unity-next").disabled = true;
   $("unity-auto").disabled = true;
   $("unity-free").disabled = true;
-  instance.Quit().catch(() => { /* 既に止まっていてもよい */ });
+  return instance.Quit().catch(() => { /* 既に止まっていてもよい */ });
 }
 
 /**

@@ -1,14 +1,14 @@
 {
   "unity": {
-    "build_url": "https://huggingface.co/tkyk1234/rl-experiments-models/resolve/main/unity/exp00010/web/Build",
-    "name": "web",
+    "build_url": "https://huggingface.co/tkyk1234/rl-experiments-models/resolve/main/unity/exp00010/web_v1/Build",
+    "name": "web_v1",
     "target": "Demo",
     "render_size": [
       1280,
       720
     ],
     "size_mb": 62.8,
-    "info": "exp00010 のトマト温室の場面(学習の場面の作り方 v1)"
+    "info": "学習の場面の作り方 v1"
   },
   "tasks": [
     {
@@ -17,8 +17,155 @@
       "module": "tasks/instance_segmentation.js",
       "models": [
         {
+          "id": "exp00010_gtr_light_cnxtt_dinov3_stream_random_scene_v3_int8",
+          "title": "exp00010 段 1: ランダムな場面(作り方 v3)で学習",
+          "onnx": "https://huggingface.co/tkyk1234/rl-experiments-models/resolve/main/unity/exp00010/models/gtr_light_cnxtt_dinov3_stream_random_scene_v3_int8.onnx",
+          "format": "gtr_seg",
+          "input_size": 512,
+          "mean": [
+            0.485,
+            0.456,
+            0.406
+          ],
+          "std": [
+            0.229,
+            0.224,
+            0.225
+          ],
+          "classes": [
+            "green",
+            "turning",
+            "red"
+          ],
+          "class_colors": [
+            [
+              60,
+              200,
+              60
+            ],
+            [
+              255,
+              165,
+              0
+            ],
+            [
+              230,
+              40,
+              40
+            ]
+          ],
+          "score_threshold": 0.5,
+          "crop_to_box": false,
+          "info": "作り方 v3(実と葉の見た目の幅を広げ、花・収穫後の果房など紛らわしい物を足した場面)で 7,500 ステップ(12 万枚)。実写(Laboro Tomato)の test のクラスを区別しない mask AP 0.260(v1 の 0.184 から上がった)、Unity の test(作り方 v1)の mask AP 0.433。重みだけ INT8(計算は fp32)、38 MB。INT8 にしても実写の val のクラスを区別しない mask AP は 0.269 → 0.274",
+          "size_mb": 38.3,
+          "unity": {
+            "build_url": "https://huggingface.co/tkyk1234/rl-experiments-models/resolve/main/unity/exp00010/web_v3/Build",
+            "name": "web_v3",
+            "size_mb": 62.8,
+            "info": "学習の場面の作り方 v3"
+          }
+        },
+        {
+          "id": "exp00010_gtr_light_cnxtt_dinov3_stream_ppo_teacher_scene_v3_int8",
+          "title": "exp00010 段 2a: PPO の方策が場面の設定を選ぶ(作り方 v3 の上)",
+          "onnx": "https://huggingface.co/tkyk1234/rl-experiments-models/resolve/main/unity/exp00010/models/gtr_light_cnxtt_dinov3_stream_ppo_teacher_scene_v3_int8.onnx",
+          "format": "gtr_seg",
+          "input_size": 512,
+          "mean": [
+            0.485,
+            0.456,
+            0.406
+          ],
+          "std": [
+            0.229,
+            0.224,
+            0.225
+          ],
+          "classes": [
+            "green",
+            "turning",
+            "red"
+          ],
+          "class_colors": [
+            [
+              60,
+              200,
+              60
+            ],
+            [
+              255,
+              165,
+              0
+            ],
+            [
+              230,
+              40,
+              40
+            ]
+          ],
+          "score_threshold": 0.5,
+          "crop_to_box": false,
+          "info": "作り方 v3 の上で、125 ステップごとに PPO の方策が場面の設定 19 個を選び直して学習(報酬は実写での精度の伸び)。7,500 ステップ。方策はほとんど学べず、実写の test のクラスを区別しない mask AP は v3 と同じ 0.260、Unity の test の mask AP 0.435。Unity の場面は、学習中に方策が選んだ 60 ラウンドの設定から場面ごとに 1 つを選ぶ(カメラの距離・高さ・画角は v3 と同じ乱数)。INT8、38 MB。INT8 にしても実写の val のクラスを区別しない mask AP は 0.267 → 0.267",
+          "size_mb": 38.3,
+          "unity": {
+            "build_url": "https://huggingface.co/tkyk1234/rl-experiments-models/resolve/main/unity/exp00010/web_v3_2a/Build",
+            "name": "web_v3_2a",
+            "size_mb": 62.8,
+            "info": "学習の場面の作り方 v3 + 段 2a の方策が選んだ設定"
+          }
+        },
+        {
+          "id": "exp00010_gtr_light_cnxtt_dinov3_stream_random_scene_v2_int8",
+          "title": "exp00010 段 1: ランダムな場面(作り方 v2)で学習",
+          "onnx": "https://huggingface.co/tkyk1234/rl-experiments-models/resolve/main/unity/exp00010/models/gtr_light_cnxtt_dinov3_stream_random_scene_v2_int8.onnx",
+          "format": "gtr_seg",
+          "input_size": 512,
+          "mean": [
+            0.485,
+            0.456,
+            0.406
+          ],
+          "std": [
+            0.229,
+            0.224,
+            0.225
+          ],
+          "classes": [
+            "green",
+            "turning",
+            "red"
+          ],
+          "class_colors": [
+            [
+              60,
+              200,
+              60
+            ],
+            [
+              255,
+              165,
+              0
+            ],
+            [
+              230,
+              40,
+              40
+            ]
+          ],
+          "score_threshold": 0.5,
+          "crop_to_box": false,
+          "info": "作り方 v2(実を付ける列の数・カメラの位置・寄り引きの幅を広げた場面)で 7,500 ステップ(12 万枚)。Unity の test の mask AP 0.540、実写の test のクラスを区別しない mask AP 0.187。INT8、38 MB。INT8 にしても実写の val のクラスを区別しない mask AP は 0.199 → 0.200",
+          "size_mb": 38.3,
+          "unity": {
+            "build_url": "https://huggingface.co/tkyk1234/rl-experiments-models/resolve/main/unity/exp00010/web_v2/Build",
+            "name": "web_v2",
+            "size_mb": 62.8,
+            "info": "学習の場面の作り方 v2"
+          }
+        },
+        {
           "id": "exp00010_gtr_light_cnxtt_dinov3_stream_random_v1_int8",
-          "title": "exp00010 段 1: GTR 系の軽い構成(ConvNeXt-T DINOv3)、ランダムな場面(作り方 v1)で学習",
+          "title": "exp00010 段 1: ランダムな場面(作り方 v1)で学習",
           "onnx": "https://huggingface.co/tkyk1234/rl-experiments-models/resolve/main/unity/exp00010/models/gtr_light_cnxtt_dinov3_stream_random_v1_int8.onnx",
           "format": "gtr_seg",
           "input_size": 512,
@@ -56,8 +203,14 @@
           ],
           "score_threshold": 0.5,
           "crop_to_box": false,
-          "info": "段 1 の基準(6,250 ステップ、学習に使った枚数 10 万枚)。mask AP は Unity の test で 0.527、実写(Laboro Tomato)の test で 0.150。重みだけ INT8(計算は fp32)、38 MB。INT8 にしても実写の val の mask AP は 0.1665 → 0.1645",
-          "size_mb": 38.3
+          "info": "段 1 の基準(6,250 ステップ、学習に使った枚数 10 万枚)。Unity の test の mask AP 0.527、実写の test のクラスを区別しない mask AP 0.184(3 クラスで 0.150)。重みだけ INT8(計算は fp32)、38 MB。INT8 にしても実写の val の mask AP(3 クラス)は 0.1665 → 0.1645",
+          "size_mb": 38.3,
+          "unity": {
+            "build_url": "https://huggingface.co/tkyk1234/rl-experiments-models/resolve/main/unity/exp00010/web_v1/Build",
+            "name": "web_v1",
+            "size_mb": 62.8,
+            "info": "学習の場面の作り方 v1"
+          }
         }
       ]
     }
