@@ -1,0 +1,31 @@
+{
+ "trunc": 0.03,
+ "split": "test",
+ "obs": "pred",
+ "budget": 6,
+ "depth_model": "depth_cnxtt_dinov3_stream_60k",
+ "methods": {
+  "ppo_ray_cov_b6_lr5e-5_ent0.05_s0": {
+   "coverage": [
+    0.362,
+    0.6357,
+    0.7853,
+    0.8585,
+    0.8955,
+    0.9175
+   ],
+   "coverage_final": 0.9175,
+   "move_m": 18.675,
+   "accuracy_mm": 15.1154,
+   "completeness_mm": 9.3764,
+   "chamfer_mm": 12.2459,
+   "fscore": 0.8184
+  }
+ },
+ "all_views": {
+  "accuracy_mm": 22.2164,
+  "completeness_mm": 10.8425,
+  "chamfer_mm": 16.5294,
+  "fscore": 0.7141
+ }
+}

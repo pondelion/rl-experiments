@@ -1,0 +1,42 @@
+{
+ "name": "ppo_ray_cov128_b6_lr5e-5_s0",
+ "args": {
+  "name": "ppo_ray_cov128_b6_lr5e-5_s0",
+  "budget": 6,
+  "move_cost": 0.0,
+  "envs": 512,
+  "iters": 1500,
+  "lr": 5e-05,
+  "ent_coef": 0.01,
+  "eval_every": 25,
+  "patience": 500,
+  "seed": 0,
+  "fine": 128,
+  "arch": "ray"
+ },
+ "best_iter": 1025,
+ "val": {
+  "coverage": [
+   0.2626,
+   0.4916,
+   0.6367,
+   0.7245,
+   0.7854,
+   0.8233
+  ],
+  "coverage_final": 0.8233,
+  "move_m": 17.543
+ },
+ "test": {
+  "coverage": [
+   0.269,
+   0.4995,
+   0.6452,
+   0.731,
+   0.789,
+   0.8272
+  ],
+  "coverage_final": 0.8272,
+  "move_m": 17.559
+ }
+}

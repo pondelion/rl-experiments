@@ -1,0 +1,55 @@
+{
+ "6 views (farthest)": {
+  "tsdf128_trunc15mm": {
+   "chamfer_mm": 6.3273,
+   "F5mm": 0.4691,
+   "F10mm": 0.7912,
+   "F20mm": 0.9882
+  },
+  "tsdf256_trunc15mm": {
+   "chamfer_mm": 5.3094,
+   "F5mm": 0.5114,
+   "F10mm": 0.7875,
+   "F20mm": 0.993
+  },
+  "tsdf256_trunc7.5mm": {
+   "chamfer_mm": 4.4999,
+   "F5mm": 0.537,
+   "F10mm": 0.936,
+   "F20mm": 0.9918
+  },
+  "raw_depth_points": {
+   "chamfer_mm": 3.919,
+   "F5mm": 0.7105,
+   "F10mm": 0.9577,
+   "F20mm": 0.9899
+  }
+ },
+ "64 views": {
+  "tsdf128_trunc15mm": {
+   "chamfer_mm": 6.2138,
+   "F5mm": 0.4899,
+   "F10mm": 0.7619,
+   "F20mm": 0.993
+  },
+  "tsdf256_trunc15mm": {
+   "chamfer_mm": 5.2671,
+   "F5mm": 0.5182,
+   "F10mm": 0.757,
+   "F20mm": 0.9987
+  },
+  "tsdf256_trunc7.5mm": {
+   "chamfer_mm": 4.2133,
+   "F5mm": 0.5212,
+   "F10mm": 0.9257,
+   "F20mm": 0.9997
+  },
+  "raw_depth_points": {
+   "chamfer_mm": 3.3789,
+   "F5mm": 0.7212,
+   "F10mm": 0.9743,
+   "F20mm": 0.9996
+  }
+ },
+ "gt_point_spacing_mm": 4.74
+}

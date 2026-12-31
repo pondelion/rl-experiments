@@ -1,0 +1,27 @@
+{
+ "name": "depth_cnxtt_dinov3_stream_30k",
+ "args": {
+  "name": "depth_cnxtt_dinov3_stream_30k",
+  "steps": 30000,
+  "batch": 32,
+  "lr": 0.0002,
+  "backbone_lr_mult": 0.1,
+  "players": 4,
+  "buffer": 20000,
+  "eval_every": 1000,
+  "port": 5710
+ },
+ "best_step": 30000,
+ "val": {
+  "masked_depth_mae_mm": 50.85,
+  "mask_iou": 0.9906,
+  "depth_mae_mm": 34.56,
+  "normal_deg": 12.65
+ },
+ "test": {
+  "masked_depth_mae_mm": 51.34,
+  "mask_iou": 0.9905,
+  "depth_mae_mm": 34.7,
+  "normal_deg": 12.08
+ }
+}

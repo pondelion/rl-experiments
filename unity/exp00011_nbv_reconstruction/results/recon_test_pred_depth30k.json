@@ -1,0 +1,143 @@
+{
+ "trunc": 0.05,
+ "split": "test",
+ "obs": "pred",
+ "budget": 6,
+ "depth_model": "depth_cnxtt_dinov3_stream_30k",
+ "methods": {
+  "random": {
+   "coverage": [
+    0.362,
+    0.5513,
+    0.6732,
+    0.7481,
+    0.7985,
+    0.8323
+   ],
+   "coverage_final": 0.8323,
+   "move_m": 10.887,
+   "accuracy_mm": 18.8933,
+   "completeness_mm": 10.9611,
+   "chamfer_mm": 14.9272,
+   "fscore": 0.7615
+  },
+  "farthest": {
+   "coverage": [
+    0.362,
+    0.6521,
+    0.7733,
+    0.8612,
+    0.8832,
+    0.9035
+   ],
+   "coverage_final": 0.9035,
+   "move_m": 16.472,
+   "accuracy_mm": 18.2497,
+   "completeness_mm": 9.5042,
+   "chamfer_mm": 13.877,
+   "fscore": 0.7819
+  },
+  "unknown_gain": {
+   "coverage": [
+    0.362,
+    0.6436,
+    0.7543,
+    0.8152,
+    0.8548,
+    0.8841
+   ],
+   "coverage_final": 0.8841,
+   "move_m": 14.999,
+   "accuracy_mm": 18.8245,
+   "completeness_mm": 10.4751,
+   "chamfer_mm": 14.6498,
+   "fscore": 0.7672
+  },
+  "ppo_cov_b6_s0": {
+   "coverage": [
+    0.362,
+    0.6243,
+    0.7757,
+    0.8513,
+    0.8931,
+    0.9176
+   ],
+   "coverage_final": 0.9176,
+   "move_m": 17.472,
+   "accuracy_mm": 17.1762,
+   "completeness_mm": 9.4248,
+   "chamfer_mm": 13.3005,
+   "fscore": 0.7935
+  },
+  "ppo_cnn_cov_b6_lr5e-5_s0": {
+   "coverage": [
+    0.362,
+    0.6255,
+    0.7657,
+    0.8477,
+    0.8905,
+    0.9194
+   ],
+   "coverage_final": 0.9194,
+   "move_m": 17.498,
+   "accuracy_mm": 17.4078,
+   "completeness_mm": 9.5701,
+   "chamfer_mm": 13.489,
+   "fscore": 0.7905
+  },
+  "ppo_ray_cov_b6_lr5e-5_s0": {
+   "coverage": [
+    0.362,
+    0.639,
+    0.7846,
+    0.8531,
+    0.8918,
+    0.9162
+   ],
+   "coverage_final": 0.9162,
+   "move_m": 18.336,
+   "accuracy_mm": 17.3226,
+   "completeness_mm": 9.3998,
+   "chamfer_mm": 13.3612,
+   "fscore": 0.7909
+  },
+  "ppo_ray_cov_b6_lr5e-5_s1": {
+   "coverage": [
+    0.362,
+    0.6453,
+    0.7895,
+    0.8573,
+    0.8936,
+    0.9171
+   ],
+   "coverage_final": 0.9171,
+   "move_m": 18.931,
+   "accuracy_mm": 17.2796,
+   "completeness_mm": 9.4014,
+   "chamfer_mm": 13.3405,
+   "fscore": 0.7909
+  },
+  "ppo_ray_cov_move0.1_b6_lr5e-5_s0": {
+   "coverage": [
+    0.362,
+    0.5619,
+    0.7077,
+    0.8238,
+    0.8765,
+    0.902
+   ],
+   "coverage_final": 0.902,
+   "move_m": 9.864,
+   "accuracy_mm": 17.2275,
+   "completeness_mm": 9.4984,
+   "chamfer_mm": 13.3629,
+   "fscore": 0.7895
+  }
+ },
+ "all_views": {
+  "accuracy_mm": 21.577,
+  "completeness_mm": 9.7408,
+  "chamfer_mm": 15.6589,
+  "fscore": 0.7832
+ }
+}

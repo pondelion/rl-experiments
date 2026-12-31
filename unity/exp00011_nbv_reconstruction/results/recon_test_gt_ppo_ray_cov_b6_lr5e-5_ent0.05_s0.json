@@ -1,0 +1,31 @@
+{
+ "trunc": 0.015,
+ "split": "test",
+ "obs": "gt",
+ "budget": 6,
+ "depth_model": null,
+ "methods": {
+  "ppo_ray_cov_b6_lr5e-5_ent0.05_s0": {
+   "coverage": [
+    0.362,
+    0.6294,
+    0.7824,
+    0.8559,
+    0.8964,
+    0.9201
+   ],
+   "coverage_final": 0.9201,
+   "move_m": 18.436,
+   "accuracy_mm": 7.7546,
+   "completeness_mm": 4.341,
+   "chamfer_mm": 6.0478,
+   "fscore": 0.9931
+  }
+ },
+ "all_views": {
+  "accuracy_mm": 8.7293,
+  "completeness_mm": 3.6983,
+  "chamfer_mm": 6.2138,
+  "fscore": 0.993
+ }
+}

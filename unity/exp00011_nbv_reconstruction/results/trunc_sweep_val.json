@@ -1,0 +1,165 @@
+{
+ "note": "val、最も離れた視点の 6 枚と 64 視点の全て。TSDF の切り捨て幅ごと。pred は 30k 回の深度のモデル、pred_depth60k は 60k 回のモデル",
+ "results": {
+  "gt": {
+   "0.015": {
+    "farthest": {
+     "accuracy_mm": 8.1649,
+     "completeness_mm": 4.6547,
+     "chamfer_mm": 6.4098,
+     "fscore": 0.9878
+    },
+    "all_views": {
+     "accuracy_mm": 8.885,
+     "completeness_mm": 3.6818,
+     "chamfer_mm": 6.2834,
+     "fscore": 0.9928
+    }
+   },
+   "0.03": {
+    "farthest": {
+     "accuracy_mm": 11.4101,
+     "completeness_mm": 4.4161,
+     "chamfer_mm": 7.9131,
+     "fscore": 0.8587
+    },
+    "all_views": {
+     "accuracy_mm": 12.5074,
+     "completeness_mm": 3.7186,
+     "chamfer_mm": 8.113,
+     "fscore": 0.8247
+    }
+   },
+   "0.05": {
+    "farthest": {
+     "accuracy_mm": 14.2887,
+     "completeness_mm": 4.4813,
+     "chamfer_mm": 9.385,
+     "fscore": 0.8504
+    },
+    "all_views": {
+     "accuracy_mm": 15.4932,
+     "completeness_mm": 3.9717,
+     "chamfer_mm": 9.7324,
+     "fscore": 0.846
+    }
+   },
+   "0.08": {
+    "farthest": {
+     "accuracy_mm": 17.1706,
+     "completeness_mm": 5.0995,
+     "chamfer_mm": 11.135,
+     "fscore": 0.8609
+    },
+    "all_views": {
+     "accuracy_mm": 18.0999,
+     "completeness_mm": 4.8727,
+     "chamfer_mm": 11.4863,
+     "fscore": 0.8765
+    }
+   }
+  },
+  "pred": {
+   "0.015": {
+    "farthest": {
+     "accuracy_mm": 16.2039,
+     "completeness_mm": 14.7059,
+     "chamfer_mm": 15.4549,
+     "fscore": 0.7522
+    },
+    "all_views": {
+     "accuracy_mm": 25.6773,
+     "completeness_mm": 22.1512,
+     "chamfer_mm": 23.9142,
+     "fscore": 0.5383
+    }
+   },
+   "0.03": {
+    "farthest": {
+     "accuracy_mm": 17.0018,
+     "completeness_mm": 11.3524,
+     "chamfer_mm": 14.1771,
+     "fscore": 0.7742
+    },
+    "all_views": {
+     "accuracy_mm": 24.2479,
+     "completeness_mm": 12.8396,
+     "chamfer_mm": 18.5437,
+     "fscore": 0.6732
+    }
+   },
+   "0.05": {
+    "farthest": {
+     "accuracy_mm": 18.372,
+     "completeness_mm": 9.4989,
+     "chamfer_mm": 13.9354,
+     "fscore": 0.7793
+    },
+    "all_views": {
+     "accuracy_mm": 22.4906,
+     "completeness_mm": 9.0502,
+     "chamfer_mm": 15.7704,
+     "fscore": 0.7795
+    }
+   },
+   "0.08": {
+    "farthest": {
+     "accuracy_mm": 19.8987,
+     "completeness_mm": 8.6058,
+     "chamfer_mm": 14.2522,
+     "fscore": 0.7914
+    },
+    "all_views": {
+     "accuracy_mm": 20.2368,
+     "completeness_mm": 7.8912,
+     "chamfer_mm": 14.064,
+     "fscore": 0.8481
+    }
+   }
+  },
+  "pred_depth60k": {
+   "0.03": {
+    "farthest": {
+     "accuracy_mm": 16.1935,
+     "completeness_mm": 9.8668,
+     "chamfer_mm": 13.0302,
+     "fscore": 0.7975
+    },
+    "all_views": {
+     "accuracy_mm": 22.5398,
+     "completeness_mm": 10.1613,
+     "chamfer_mm": 16.3506,
+     "fscore": 0.7155
+    }
+   },
+   "0.05": {
+    "farthest": {
+     "accuracy_mm": 17.7415,
+     "completeness_mm": 8.41,
+     "chamfer_mm": 13.0758,
+     "fscore": 0.7973
+    },
+    "all_views": {
+     "accuracy_mm": 21.5069,
+     "completeness_mm": 7.5333,
+     "chamfer_mm": 14.5201,
+     "fscore": 0.8008
+    }
+   },
+   "0.08": {
+    "farthest": {
+     "accuracy_mm": 19.3799,
+     "completeness_mm": 7.86,
+     "chamfer_mm": 13.62,
+     "fscore": 0.808
+    },
+    "all_views": {
+     "accuracy_mm": 20.1223,
+     "completeness_mm": 7.0756,
+     "chamfer_mm": 13.599,
+     "fscore": 0.8575
+    }
+   }
+  }
+ }
+}

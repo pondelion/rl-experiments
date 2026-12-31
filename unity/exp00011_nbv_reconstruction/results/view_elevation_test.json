@@ -1,0 +1,56 @@
+{
+ "note": "test、正解の深度、2〜6 枚目に選んだ視点の仰角 [度](最初の 1 枚を除く)。distinct_views は選ばれた候補の視点の種類の数",
+ "candidates": {
+  "el_mean": 33.9,
+  "el_lt25": 0.375,
+  "el_gt50": 0.234
+ },
+ "methods": {
+  "random": {
+   "el_mean": 34.3,
+   "el_lt25": 0.364,
+   "el_gt50": 0.241,
+   "distinct_views": 64
+  },
+  "farthest": {
+   "el_mean": 26.7,
+   "el_lt25": 0.66,
+   "el_gt50": 0.264,
+   "distinct_views": 54
+  },
+  "unknown_gain": {
+   "el_mean": 29.8,
+   "el_lt25": 0.576,
+   "el_gt50": 0.398,
+   "distinct_views": 35
+  },
+  "oracle": {
+   "el_mean": 15.3,
+   "el_lt25": 0.837,
+   "el_gt50": 0.025,
+   "distinct_views": 61
+  },
+  "ppo_ray_cov_b6_lr5e-5_s0": {
+   "el_mean": 9.2,
+   "el_lt25": 0.937,
+   "el_gt50": 0.0,
+   "distinct_views": 10
+  },
+  "ppo_cnn_cov_b6_lr5e-5_s0": {
+   "el_mean": 8.5,
+   "el_lt25": 0.955,
+   "el_gt50": 0.002,
+   "distinct_views": 8
+  },
+  "ppo_ray_cov_move0.1_b6_lr5e-5_s0": {
+   "el_mean": 8.5,
+   "el_lt25": 0.993,
+   "el_gt50": 0.0,
+   "distinct_views": 23
+  },
+  "ppo_ray_cov_b6_lr5e-5_ent0.05_s0": {
+   "el_mean": 11.4,
+   "distinct_views": 40
+  }
+ }
+}

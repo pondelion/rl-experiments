@@ -1,0 +1,37 @@
+{
+ "trunc": 0.015,
+ "tsdf_res": 128,
+ "fine": 256,
+ "split": "test",
+ "obs": "gt",
+ "budget": 6,
+ "depth_model": null,
+ "methods": {
+  "oracle": {
+   "coverage": [
+    0.362,
+    0.6573,
+    0.8033,
+    0.8659,
+    0.8964,
+    0.9176
+   ],
+   "coverage_final": 0.9176,
+   "coverage128_final": 0.8327,
+   "coverage256_final": 0.6367,
+   "move_m": 17.39,
+   "accuracy_mm": 7.7514,
+   "completeness_mm": 4.3101,
+   "chamfer_mm": 6.0308,
+   "fscore": 0.9932,
+   "fscore_1cm": 0.8087
+  }
+ },
+ "all_views": {
+  "accuracy_mm": 8.7293,
+  "completeness_mm": 3.6983,
+  "chamfer_mm": 6.2138,
+  "fscore": 0.993,
+  "fscore_1cm": 0.7619
+ }
+}

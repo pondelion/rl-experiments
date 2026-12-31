@@ -1,0 +1,159 @@
+{
+ "trunc": 0.015,
+ "split": "test",
+ "obs": "gt",
+ "budget": 6,
+ "depth_model": null,
+ "methods": {
+  "random": {
+   "coverage": [
+    0.362,
+    0.5513,
+    0.6732,
+    0.7481,
+    0.7985,
+    0.8323
+   ],
+   "coverage_final": 0.8323,
+   "move_m": 10.887,
+   "accuracy_mm": 7.8067,
+   "completeness_mm": 7.1501,
+   "chamfer_mm": 7.4784,
+   "fscore": 0.9612
+  },
+  "farthest": {
+   "coverage": [
+    0.362,
+    0.6521,
+    0.7733,
+    0.8612,
+    0.8832,
+    0.9035
+   ],
+   "coverage_final": 0.9035,
+   "move_m": 16.472,
+   "accuracy_mm": 8.0266,
+   "completeness_mm": 4.5767,
+   "chamfer_mm": 6.3016,
+   "fscore": 0.989
+  },
+  "unknown_gain": {
+   "coverage": [
+    0.362,
+    0.6444,
+    0.7623,
+    0.8299,
+    0.8695,
+    0.8946
+   ],
+   "coverage_final": 0.8946,
+   "move_m": 15.633,
+   "accuracy_mm": 7.941,
+   "completeness_mm": 4.8139,
+   "chamfer_mm": 6.3775,
+   "fscore": 0.9863
+  },
+  "oracle": {
+   "coverage": [
+    0.362,
+    0.6807,
+    0.8217,
+    0.887,
+    0.9177,
+    0.936
+   ],
+   "coverage_final": 0.936,
+   "move_m": 18.143,
+   "accuracy_mm": 7.6973,
+   "completeness_mm": 4.23,
+   "chamfer_mm": 5.9636,
+   "fscore": 0.9948
+  },
+  "ppo_cov_b6_s0": {
+   "coverage": [
+    0.362,
+    0.6165,
+    0.7732,
+    0.8523,
+    0.8946,
+    0.9188
+   ],
+   "coverage_final": 0.9188,
+   "move_m": 17.438,
+   "accuracy_mm": 7.7284,
+   "completeness_mm": 4.4514,
+   "chamfer_mm": 6.0899,
+   "fscore": 0.9919
+  },
+  "ppo_cnn_cov_b6_lr5e-5_s0": {
+   "coverage": [
+    0.362,
+    0.6212,
+    0.7685,
+    0.8493,
+    0.8914,
+    0.9191
+   ],
+   "coverage_final": 0.9191,
+   "move_m": 17.72,
+   "accuracy_mm": 7.6879,
+   "completeness_mm": 4.4165,
+   "chamfer_mm": 6.0522,
+   "fscore": 0.9923
+  },
+  "ppo_ray_cov_b6_lr5e-5_s0": {
+   "coverage": [
+    0.362,
+    0.6376,
+    0.782,
+    0.8537,
+    0.8944,
+    0.9196
+   ],
+   "coverage_final": 0.9196,
+   "move_m": 18.528,
+   "accuracy_mm": 7.689,
+   "completeness_mm": 4.441,
+   "chamfer_mm": 6.065,
+   "fscore": 0.9919
+  },
+  "ppo_ray_cov_b6_lr5e-5_s1": {
+   "coverage": [
+    0.362,
+    0.6439,
+    0.7877,
+    0.8576,
+    0.8959,
+    0.9191
+   ],
+   "coverage_final": 0.9191,
+   "move_m": 19.032,
+   "accuracy_mm": 7.6907,
+   "completeness_mm": 4.4129,
+   "chamfer_mm": 6.0518,
+   "fscore": 0.9924
+  },
+  "ppo_ray_cov_move0.1_b6_lr5e-5_s0": {
+   "coverage": [
+    0.362,
+    0.5594,
+    0.7019,
+    0.819,
+    0.8824,
+    0.9104
+   ],
+   "coverage_final": 0.9104,
+   "move_m": 9.859,
+   "accuracy_mm": 7.6502,
+   "completeness_mm": 4.7025,
+   "chamfer_mm": 6.1764,
+   "fscore": 0.989
+  }
+ },
+ "all_views": {
+  "accuracy_mm": 8.7293,
+  "completeness_mm": 3.6983,
+  "chamfer_mm": 6.2138,
+  "fscore": 0.993
+ }
+}
