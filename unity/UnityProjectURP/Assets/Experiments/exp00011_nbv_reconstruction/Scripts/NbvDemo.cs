@@ -1,18 +1,23 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Runtime.InteropServices;
 using UnityEngine;
 using UnityEngine.Rendering;
 
 /// <summary>
 /// exp00011 の Web のデモ: test の物ごとに、選び方(ページのボタンで切り替える)が選んだ 6 つの視点を順にたどり、
-/// 撮るたびに新しく表面と分かったボクセルを、物の隣に積み上げて見せる(Python の export_demo.py が書いた nbv_demo.json を再生する。
-/// 視点とボクセルは正解の深度で求めたもの)。
+/// 撮るたびに新しく表面と分かったボクセルを、物の隣に積み上げて見せる(Python の export_demo.py が書いた nbv_demo.json を再生する)。
+/// 深度は 2 通り(右下の depth で切り替える。既定は estimated):
+/// - estimated: 視点は、方策・貪欲法が推定の深度から作った観測で選んだもの(Python の書き出し。eval_recon.py --obs pred と同じ)。
+///   ボクセルは、選んだ視点の RGB(256 px)をページの深度の推定(INT8 の ONNX を ONNX Runtime Web で動かす。NbvDepth.jslib)に通した深度から作る
+/// - true: 視点もボクセルも正解の深度で求めたもの
+/// 覆えた割合はどちらも、選んだ視点を正解の表面で数える(評価と同じ)。64 視点を先に全部見る貪欲法は正解を使うので estimated では選べない。
 ///
 /// - 物は Python と同じ seed から同じ生成器で作る
 /// - 小さな球: 64 個の候補の視点(灰色)と、撮った視点(撮った順の色)。撮った視点から物の中心へ線を引く
 /// - 隣: 撮った順の色のボクセル(1 辺 3.75 cm)
-/// - 左下: 今の視点から撮った画像。右下: 操作のボタン
+/// - 左下: 今の視点から撮った画像と、その正解の深度・推定の深度(推定のときだけ)の色の画像。右下: 操作のボタン
 /// 進め方は 3 つ: auto(6 枚撮ったら次の物へ)、stay(6 枚撮ったらその物で止まる)、step(ボタンか Space で 1 枚ずつ撮る)。
 /// 物は Prev / Next / Replay のボタン(キーは P / N / R)で変える。
 /// ボクセルの大きさは 6 段階(既定は 9.4 mm): 37.5 mm(32³。学習の観測と同じで、Python で書き出したもの)と、18.8・9.4・4.7・2.3・1.2 mm
@@ -40,9 +45,25 @@ public class NbvDemo : MonoBehaviour
 
     [Serializable] class Step { public int[] voxels; }
     [Serializable] class Run { public string method; public int[] views; public Step[] steps; public float[] coverage; public float[] coverage128; public float[] coverage256; public float move_m; }
-    [Serializable] class Obj { public int seed; public Run[] runs; }
+    [Serializable] class Obj { public int seed; public Run[] runs; public Run[] runs_pred; }
     [Serializable] class Method { public string id; public string label; }
-    [Serializable] class Demo { public int grid; public float[] lo; public float span; public float target_y; public float fov; public Method[] methods; public Obj[] objects; }
+    [Serializable] class Demo { public int grid; public float[] lo; public float span; public float target_y; public float fov; public Method[] methods; public Method[] methods_pred; public Obj[] objects; }
+
+#if UNITY_WEBGL && !UNITY_EDITOR
+    [DllImport("__Internal")] static extern int NbvDepthStatus();
+    [DllImport("__Internal")] static extern void NbvDepthRequest(int id, byte[] rgb, float[] outDepth, int n);
+#else
+    static int NbvDepthStatus() => 0;
+    static void NbvDepthRequest(int id, byte[] rgb, float[] outDepth, int n) { }
+#endif
+    const int PredPx = 256;                     // 深度のモデルの入力の大きさ(学習と同じ)
+    bool predDepth = true;                      // 既定は推定の深度
+    readonly float[] depthBuf = new float[PredPx * PredPx];   // ページが推定の深度を書く(ガベージコレクションで動かない配列)
+    int depthRequest, depthDone = -1;
+    bool depthFailed;
+    int[] predViewVoxels;                       // 今撮った視点の、推定の深度で表面としたボクセル
+    readonly HashSet<int> predSeen = new HashSet<int>();
+    readonly HashSet<int> pyPredSeen = new HashSet<int>();
 
     Demo demo;
     float[][] views;   // (64, 3) 方位角・仰角・距離
@@ -62,6 +83,9 @@ public class NbvDemo : MonoBehaviour
     readonly List<float> fineCoverage = new List<float>();
     Camera shotCam;
     RenderTexture shotRT;
+    Texture2D gtDepthTex, predDepthTex;   // 今の視点の正解の深度・推定の深度を色にした小さな画像(左下に撮った画像と並べる)
+    bool hasPredDepth;                    // predDepthTex に今の視点の推定が入っているか
+    const float DepthNear = 1.1f, DepthFar = 2.5f;   // 深度の画像の色の範囲 [m](視点は物の中心から 1.8 m、物は半径 0.6 m ほど)
     Mesh cube, sphere;
     Material[] stepMats;
     readonly List<GameObject> markers = new List<GameObject>();
@@ -93,6 +117,8 @@ public class NbvDemo : MonoBehaviour
             stepMats[i].SetColor("_BaseColor", StepColors[i]);
         }
         shotRT = new RenderTexture(256, 256, 24);
+        gtDepthTex = new Texture2D(PredPx, PredPx, TextureFormat.RGBA32, false);
+        predDepthTex = new Texture2D(PredPx, PredPx, TextureFormat.RGBA32, false);
         shotCam = new GameObject("ShotCam").AddComponent<Camera>();
         shotCam.fieldOfView = demo.fov;
         shotCam.aspect = 1f;
@@ -125,10 +151,11 @@ public class NbvDemo : MonoBehaviour
         return new Vector3(0, demo.target_y, 0) + d * new Vector3(Mathf.Cos(el) * Mathf.Sin(az), Mathf.Sin(el), Mathf.Cos(el) * Mathf.Cos(az));
     }
 
+    /// <summary>今の選び方・深度の記録。estimated で 64 視点を先に全部見る貪欲法のときは無い(null)。</summary>
     Run CurrentRun()
     {
-        foreach (var r in demo.objects[objIndex].runs) if (r.method == method) return r;
-        return demo.objects[objIndex].runs[0];
+        foreach (var r in predDepth ? demo.objects[objIndex].runs_pred : demo.objects[objIndex].runs) if (r.method == method) return r;
+        return null;
     }
 
     IEnumerator Loop()
@@ -142,12 +169,12 @@ public class NbvDemo : MonoBehaviour
             meshes.Clear();
             fineSeen.Clear();
             fineCoverage.Clear();
+            predSeen.Clear();
+            pyPredSeen.Clear();
             shown = 0;
-            if (level > 0)
-            {
-                yield return null;  // 作った物の部品が描けるようになるのを 1 フレーム待つ
-                yield return BuildViewVoxels();
-            }
+            while (CurrentRun() == null) yield return null;   // estimated で選べない選び方: 選び方か深度が変わるまで待つ(画面に理由を出す)
+            yield return null;  // 作った物の部品が描けるようになり、前の物が消える(Destroy はフレームの終わり)のを 1 フレーム待つ
+            if (level > 0) yield return BuildViewVoxels();
             for (var v = 0; v < views.Length; v++) AddMarker(ViewPosition(v), 0.025f, new Color(0.55f, 0.55f, 0.55f));
             var run = CurrentRun();
             for (shown = 0; shown < run.views.Length;)
@@ -158,8 +185,15 @@ public class NbvDemo : MonoBehaviour
                 shotCam.transform.LookAt(new Vector3(0, demo.target_y, 0));
                 AddMarker(pos, 0.06f, StepColors[shown]);
                 AddLine(pos, new Vector3(0, demo.target_y, 0), StepColors[shown]);
+                yield return ShotDepth();
                 AddVoxels(shown);
                 shown++;
+            }
+            if (predDepth && level == 0)  // 確かめ用: ブラウザの推定の深度で作った 32³ のボクセルと、Python が同じ INT8 の ONNX の深度で作ったもの
+            {
+                var common = new HashSet<int>(predSeen);
+                common.IntersectWith(pyPredSeen);
+                Debug.Log($"NBV pred voxels seed {demo.objects[objIndex].seed} {method}: unity {predSeen.Count} python {pyPredSeen.Count} common {common.Count}");
             }
             if (level > 0)  // 確かめ用: Python の細かい格子のキャッシュ(深度 256 px)で数えた値と比べられるよう、ブラウザの console に出す
             {
@@ -213,6 +247,63 @@ public class NbvDemo : MonoBehaviour
         var outv = new int[set.Count];
         set.CopyTo(outv);
         return outv;
+    }
+
+    /// <summary>今の視点(shotCam)の正解の深度を撮って左下に見せる。推定の深度のときは、RGB もページの深度の推定に通し、
+    /// 推定の深度を見せて、推定の深度で表面としたボクセルを作る。</summary>
+    IEnumerator ShotDepth()
+    {
+        hasPredDepth = false;
+        Capture.Size = PredPx;
+        if (!predDepth)
+        {
+            var (_, gtOnly) = Capture.Render(shotCam, Generator, false);
+            PaintDepth(gtDepthTex, gtOnly);
+            yield break;
+        }
+        while (NbvDepthStatus() == 1) yield return null;   // モデルの準備を待つ
+        var (rgb, gt) = Capture.Render(shotCam, Generator, true);
+        PaintDepth(gtDepthTex, gt);
+        if (NbvDepthStatus() != 2)
+        {
+            depthFailed = true;
+            predViewVoxels = new int[0];
+            yield break;
+        }
+        var id = ++depthRequest;
+        NbvDepthRequest(id, rgb, depthBuf, PredPx);
+        while (depthDone != id && depthDone != -1 - id) yield return null;
+        depthFailed = depthDone != id;
+        predViewVoxels = depthFailed ? new int[0] : Voxelize(depthBuf, PredPx, shotCam.cameraToWorldMatrix, Grids[level]);
+        if (!depthFailed)
+        {
+            PaintDepth(predDepthTex, depthBuf);
+            hasPredDepth = true;
+        }
+    }
+
+    /// <summary>深度(行は下から、物以外は 0)を色にする: 手前ほど明るい黄、奥ほど暗い青、物以外は黒。正解と推定で同じ色の範囲。</summary>
+    static void PaintDepth(Texture2D tex, float[] depth)
+    {
+        var px = new Color32[depth.Length];
+        for (var i = 0; i < depth.Length; i++)
+        {
+            if (depth[i] <= 0f) { px[i] = new Color32(0, 0, 0, 255); continue; }
+            var t = Mathf.Clamp01((depth[i] - DepthNear) / (DepthFar - DepthNear));   // 0 = 手前、1 = 奥
+            px[i] = Color32.Lerp(new Color32(255, 230, 90, 255), new Color32(30, 60, 160, 255), t);
+        }
+        tex.SetPixels32(px);   // Texture2D の行も下から順なので、そのまま入れる
+        tex.Apply();
+    }
+
+    /// <summary>ページ(NbvDepth.jslib)から: 頼んだ番号 id の推定の深度を depthBuf に書き終えた(失敗したときは -1 - id)。</summary>
+    public void OnDepth(string id) => depthDone = int.Parse(id);
+
+    /// <summary>深度を選ぶ("pred" = 推定、"gt" = 正解)。今の物を最初からやり直す。</summary>
+    public void SetDepthMode(string mode)
+    {
+        predDepth = mode != "gt";
+        Restart();
     }
 
     /// <summary>ボクセルの大きさを選ぶ(0〜5。37.5・18.8・9.4・4.7・2.3・1.2 mm)。今の物を最初からやり直す。</summary>
@@ -343,12 +434,19 @@ public class NbvDemo : MonoBehaviour
         int g = Grids[level];
         var vox = demo.span / g;
         int[] ids = run.steps[k].voxels;
-        if (level > 0)
+        if (level > 0)   // 覆えた割合は正解の表面で数える(推定の深度のときも)
         {
             var fresh = new List<int>();
             foreach (var id in viewVoxels[run.views[k]]) if (fineSeen.Add(id)) fresh.Add(id);
             ids = fresh.ToArray();
             fineCoverage.Add((float)fineSeen.Count / Mathf.Max(1, fineTotal));
+        }
+        if (predDepth)   // 見せるのは推定の深度で表面としたボクセル
+        {
+            if (level == 0) pyPredSeen.UnionWith(run.steps[k].voxels);
+            var fresh = new List<int>();
+            foreach (var id in predViewVoxels) if (predSeen.Add(id)) fresh.Add(id);
+            ids = fresh.ToArray();
         }
         if (g >= 1024) { AddPoints(ids, g, vox, k); return; }
         var shared = g >= 512;
@@ -372,7 +470,7 @@ public class NbvDemo : MonoBehaviour
         mesh.SetNormals(normals);
         mesh.SetTriangles(tris, 0);
         mesh.RecalculateBounds();
-        var go = new GameObject("Voxels", typeof(MeshFilter), typeof(MeshRenderer));
+        var go = new GameObject("Voxels", typeof(MeshFilter), typeof(MeshRenderer)) { layer = 31 };   // 撮る画像(推定の深度の入力)に写さない
         go.GetComponent<MeshFilter>().sharedMesh = mesh;
         var mr = go.GetComponent<MeshRenderer>();
         mr.sharedMaterial = stepMats[k];
@@ -408,7 +506,7 @@ public class NbvDemo : MonoBehaviour
         }
         var mesh = new Mesh { indexFormat = IndexFormat.UInt32, vertices = verts, normals = normals };
         mesh.SetIndices(index, MeshTopology.Points, 0);
-        var go = new GameObject("VoxelPoints", typeof(MeshFilter), typeof(MeshRenderer));
+        var go = new GameObject("VoxelPoints", typeof(MeshFilter), typeof(MeshRenderer)) { layer = 31 };
         go.GetComponent<MeshFilter>().sharedMesh = mesh;
         go.GetComponent<MeshRenderer>().sharedMaterial = stepMats[k];
         markers.Add(go);
@@ -419,23 +517,46 @@ public class NbvDemo : MonoBehaviour
     {
         if (demo == null) return;
         var run = CurrentRun();
-        var k = Mathf.Clamp(shown, 1, run.coverage.Length) - 1;
         var style = new GUIStyle(GUI.skin.label) { fontSize = 15 };
-        GUI.Label(new Rect(8, 4, 900, 22), $"{fps:F0} fps   object {objIndex + 1}/{demo.objects.Length} (seed {demo.objects[objIndex].seed})   method: {method}", style);
+        GUI.Label(new Rect(8, 4, 900, 22), $"{fps:F0} fps   object {objIndex + 1}/{demo.objects.Length} (seed {demo.objects[objIndex].seed})   method: {method}   " +
+                                             $"depth: {(predDepth ? "estimated (INT8 ONNX in the browser)" : "true (ground truth)")}", style);
+        if (run == null)
+        {
+            GUI.Label(new Rect(8, 24, 900, 22), "this method uses the true depth of all 64 views, so it is not defined with estimated depth (switch depth to true)", style);
+            DrawControls(style);
+            return;
+        }
+        var k = Mathf.Clamp(shown, 1, run.coverage.Length) - 1;
         var cov = level == 0 ? run.coverage[k] : fineCoverage.Count > 0 ? fineCoverage[Mathf.Min(k, fineCoverage.Count - 1)] : 0f;
         GUI.Label(new Rect(8, 24, 900, 22), $"views {shown}/{run.views.Length}   covered surface {100 * cov:F1}% (voxel {VoxelLabels[level]})   " +
                                               $"camera path {run.move_m:F1} m (all 6 views)", style);
+        var st = NbvDepthStatus();
+        if (predDepth && (st != 2 || depthFailed))
+            GUI.Label(new Rect(8, 64, 900, 22), st == 1 ? "loading the depth model (INT8 ONNX, 29 MB) ..." : "the depth model is not available in this page (switch depth to true)", style);
         if (level > 0 && fineProgress < views.Length)
             GUI.Label(new Rect(8, 44, 900, 22), $"making {VoxelLabels[level]} voxels from the 64 candidate views ... {fineProgress}/{views.Length}", style);
         var size = Mathf.Min(Screen.height * 0.32f, 256f);
         GUI.DrawTexture(new Rect(8, Screen.height - size - 26, size, size), shotRT);
-        GUI.Label(new Rect(8, Screen.height - 24, 600, 22), "image from the current view", style);
+        GUI.Label(new Rect(8, Screen.height - 24, size, 22), "current view", style);
+        // 右に今の視点の深度を半分の大きさで縦に 2 枚(上 = 正解、下 = 推定。手前 = 黄、奥 = 青、物以外 = 黒。同じ色の範囲)。
+        // 名前は画像の左上(物以外の黒の上)に小さく書く
+        var half = size * 0.5f;
+        float dx = 12 + size, dy = Screen.height - size - 26;
+        var small = new GUIStyle(style) { fontSize = 11 };
+        GUI.DrawTexture(new Rect(dx, dy, half, half), gtDepthTex);
+        GUI.Label(new Rect(dx + 3, dy + 1, half, 16), "true depth", small);
+        if (predDepth)
+        {
+            if (hasPredDepth) GUI.DrawTexture(new Rect(dx, dy + half, half, half), predDepthTex);
+            GUI.Label(new Rect(dx + 3, dy + half + 1, half, 16), "estimated depth", small);
+        }
         // ボクセルの上に説明を出す(カメラが回るので画面の位置は毎フレーム求める)
         var p = ViewCam.WorldToScreenPoint(new Vector3(VoxelOffsetX, demo.target_y + 0.55f, 0));
         if (p.z > 0)
         {
             var center = new GUIStyle(style) { alignment = TextAnchor.MiddleCenter };
-            GUI.Label(new Rect(p.x - 250, Screen.height - p.y - 11, 500, 22), "surface voxels found so far (color = view order)", center);
+            GUI.Label(new Rect(p.x - 300, Screen.height - p.y - 11, 600, 22),
+                      predDepth ? "surface voxels from the estimated depth (color = view order)" : "surface voxels found so far (color = view order)", center);
         }
         DrawControls(style);
     }
@@ -445,8 +566,12 @@ public class NbvDemo : MonoBehaviour
     /// <summary>右下の操作のボタン。</summary>
     void DrawControls(GUIStyle style)
     {
-        float w = 330, x = Screen.width - w - 8, y = Screen.height - 180;
-        GUI.Box(new Rect(x - 4, y - 4, w + 8, 176), GUIContent.none);
+        float w = 330, x = Screen.width - w - 8, y = Screen.height - 210;
+        GUI.Box(new Rect(x - 4, y - 4, w + 8, 206), GUIContent.none);
+        GUI.Label(new Rect(x, y, 60, 24), "depth", style);
+        var pd = GUI.Toolbar(new Rect(x + 60, y, w - 60, 24), predDepth ? 0 : 1, new[] { "estimated", "true" }) == 0;
+        if (pd != predDepth) SetDepthMode(pd ? "pred" : "gt");
+        y += 30;
         GUI.Label(new Rect(x, y, 60, 24), "voxel", style);
         var lv = GUI.Toolbar(new Rect(x + 60, y, w - 60, 24), level, VoxelLabels);
         if (lv != level) SetVoxelLevel(lv.ToString());
@@ -458,7 +583,7 @@ public class NbvDemo : MonoBehaviour
         if (GUI.Button(new Rect(x, y, 80, 24), "< Prev (P)")) PrevObject();
         if (GUI.Button(new Rect(x + 84, y, 80, 24), "Replay (R)")) Replay();
         if (GUI.Button(new Rect(x + 168, y, 80, 24), "Next > (N)")) NextObject();
-        GUI.enabled = PlayModes[playMode] == "step" && shown < CurrentRun().views.Length;
+        GUI.enabled = PlayModes[playMode] == "step" && CurrentRun() != null && shown < CurrentRun().views.Length;
         if (GUI.Button(new Rect(x + 252, y, 78, 24), "Next view")) stepRequested = true;
         GUI.enabled = true;
         y += 30;

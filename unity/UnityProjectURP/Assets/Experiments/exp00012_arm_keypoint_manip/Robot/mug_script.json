@@ -1,0 +1,304 @@
+{
+    "rows": [
+        {
+            "seed": 0,
+            "success": true,
+            "grasped": true,
+            "lift_mm": 246.9130401611328,
+            "on_rod_before_release": true,
+            "final_reward": 2.5616979598999023,
+            "mug_y_mm": 174.88558959960938,
+            "trace": "0.000 0.000 0.000 0.000 0.000 0.000 0.000 0.000 0.000 0.000 "
+        },
+        {
+            "seed": 1,
+            "success": true,
+            "grasped": true,
+            "lift_mm": 250.3188018798828,
+            "on_rod_before_release": true,
+            "final_reward": 2.5865464210510254,
+            "mug_y_mm": 146.90924072265625,
+            "trace": "0.193 0.078 0.128 0.172 0.070 0.092 0.124 0.062 0.068 0.113 "
+        },
+        {
+            "seed": 2,
+            "success": true,
+            "grasped": true,
+            "lift_mm": 248.64491271972656,
+            "on_rod_before_release": true,
+            "final_reward": 2.589509963989258,
+            "mug_y_mm": 153.9864044189453,
+            "trace": "0.021 0.043 0.035 0.024 0.040 0.024 0.032 0.033 0.022 0.035 "
+        },
+        {
+            "seed": 3,
+            "success": true,
+            "grasped": true,
+            "lift_mm": 250.42222595214844,
+            "on_rod_before_release": true,
+            "final_reward": 2.581544876098633,
+            "mug_y_mm": 153.72544860839844,
+            "trace": "0.134 0.278 0.197 0.099 0.213 0.200 0.016 0.223 0.156 0.044 "
+        },
+        {
+            "seed": 4,
+            "success": true,
+            "grasped": true,
+            "lift_mm": 249.68380737304688,
+            "on_rod_before_release": true,
+            "final_reward": 2.608292579650879,
+            "mug_y_mm": 170.6435089111328,
+            "trace": "0.160 0.091 0.138 0.157 0.089 0.139 0.154 0.089 0.141 0.151 "
+        },
+        {
+            "seed": 5,
+            "success": true,
+            "grasped": true,
+            "lift_mm": 249.88999938964844,
+            "on_rod_before_release": true,
+            "final_reward": 2.5139050483703613,
+            "mug_y_mm": 181.8014678955078,
+            "trace": "0.040 0.026 0.036 0.012 0.045 0.014 0.009 0.009 0.012 0.029 "
+        },
+        {
+            "seed": 6,
+            "success": true,
+            "grasped": true,
+            "lift_mm": 248.30075073242188,
+            "on_rod_before_release": true,
+            "final_reward": 2.5794129371643066,
+            "mug_y_mm": 177.23045349121094,
+            "trace": "0.017 0.036 0.045 0.007 0.040 0.041 0.012 0.043 0.029 0.017 "
+        },
+        {
+            "seed": 7,
+            "success": true,
+            "grasped": true,
+            "lift_mm": 246.72012329101563,
+            "on_rod_before_release": true,
+            "final_reward": 2.633574962615967,
+            "mug_y_mm": 158.38832092285156,
+            "trace": "0.364 0.313 0.044 0.355 0.301 0.127 0.345 0.273 0.128 0.341 "
+        },
+        {
+            "seed": 8,
+            "success": true,
+            "grasped": true,
+            "lift_mm": 248.4991455078125,
+            "on_rod_before_release": true,
+            "final_reward": 2.572643756866455,
+            "mug_y_mm": 188.32676696777344,
+            "trace": "0.217 0.343 0.131 0.243 0.266 0.105 0.141 0.244 0.092 0.153 "
+        },
+        {
+            "seed": 9,
+            "success": true,
+            "grasped": true,
+            "lift_mm": 246.73876953125,
+            "on_rod_before_release": true,
+            "final_reward": 2.616103172302246,
+            "mug_y_mm": 140.6425323486328,
+            "trace": "0.174 0.386 0.214 0.181 0.391 0.210 0.168 0.384 0.204 0.179 "
+        },
+        {
+            "seed": 10,
+            "success": false,
+            "grasped": true,
+            "lift_mm": 250.68431091308594,
+            "on_rod_before_release": true,
+            "final_reward": 0.007974505424499512,
+            "mug_y_mm": 6.867077350616455,
+            "trace": "0.000 0.000 0.000 0.000 0.000 0.000 0.000 0.000 0.000 0.000 0.000 0.000 0.000 0.000 0.000 0.000 0.000 0.000 0.000 0.000 0.000 0.000 0.000 0.000 0.000 0.000 0.000 0.000 0.000 0.000 "
+        },
+        {
+            "seed": 11,
+            "success": true,
+            "grasped": true,
+            "lift_mm": 250.47508239746094,
+            "on_rod_before_release": true,
+            "final_reward": 2.579514741897583,
+            "mug_y_mm": 155.1944580078125,
+            "trace": "0.022 0.006 0.027 0.017 0.011 0.026 0.012 0.015 0.024 0.007 "
+        },
+        {
+            "seed": 12,
+            "success": true,
+            "grasped": true,
+            "lift_mm": 248.43287658691406,
+            "on_rod_before_release": true,
+            "final_reward": 2.548110008239746,
+            "mug_y_mm": 171.4734344482422,
+            "trace": "0.037 0.051 0.084 0.128 0.091 0.047 0.124 0.068 0.012 0.013 "
+        },
+        {
+            "seed": 13,
+            "success": true,
+            "grasped": true,
+            "lift_mm": 250.5309295654297,
+            "on_rod_before_release": true,
+            "final_reward": 2.578770637512207,
+            "mug_y_mm": 176.116455078125,
+            "trace": "0.082 0.054 0.102 0.077 0.070 0.041 0.089 0.018 0.079 0.048 "
+        },
+        {
+            "seed": 14,
+            "success": true,
+            "grasped": true,
+            "lift_mm": 248.15953063964844,
+            "on_rod_before_release": true,
+            "final_reward": 2.583566427230835,
+            "mug_y_mm": 190.85311889648438,
+            "trace": "0.135 0.033 0.166 0.113 0.052 0.158 0.102 0.067 0.160 0.088 "
+        },
+        {
+            "seed": 15,
+            "success": false,
+            "grasped": true,
+            "lift_mm": 250.92282104492188,
+            "on_rod_before_release": false,
+            "final_reward": 0.0004646778106689453,
+            "mug_y_mm": 36.983585357666016,
+            "trace": "0.000 0.000 0.000 0.000 0.000 0.000 0.000 0.000 0.000 0.000 0.000 0.000 0.000 0.000 0.000 0.000 0.000 0.000 0.000 0.000 0.000 0.000 0.000 0.000 0.000 0.000 0.000 0.000 0.000 0.000 "
+        },
+        {
+            "seed": 16,
+            "success": true,
+            "grasped": true,
+            "lift_mm": 248.75735473632813,
+            "on_rod_before_release": true,
+            "final_reward": 2.5671865940093994,
+            "mug_y_mm": 182.57814025878906,
+            "trace": "0.122 0.115 0.228 0.123 0.100 0.228 0.153 0.047 0.199 0.161 "
+        },
+        {
+            "seed": 17,
+            "success": true,
+            "grasped": true,
+            "lift_mm": 248.39280700683594,
+            "on_rod_before_release": true,
+            "final_reward": 2.504206657409668,
+            "mug_y_mm": 177.3330535888672,
+            "trace": "0.133 0.117 0.087 0.133 0.102 0.143 0.096 0.069 0.134 0.078 "
+        },
+        {
+            "seed": 18,
+            "success": true,
+            "grasped": true,
+            "lift_mm": 249.12442016601563,
+            "on_rod_before_release": true,
+            "final_reward": 2.5335564613342285,
+            "mug_y_mm": 160.84518432617188,
+            "trace": "0.005 0.000 0.000 0.000 0.000 0.000 0.000 0.000 0.000 0.000 "
+        },
+        {
+            "seed": 19,
+            "success": true,
+            "grasped": true,
+            "lift_mm": 248.864013671875,
+            "on_rod_before_release": true,
+            "final_reward": 2.6284403800964355,
+            "mug_y_mm": 154.2960205078125,
+            "trace": "0.273 0.221 0.056 0.277 0.215 0.082 0.282 0.193 0.093 0.284 "
+        },
+        {
+            "seed": 20,
+            "success": true,
+            "grasped": true,
+            "lift_mm": 250.075439453125,
+            "on_rod_before_release": true,
+            "final_reward": 2.603743076324463,
+            "mug_y_mm": 170.6790008544922,
+            "trace": "0.004 0.000 0.000 0.000 0.000 0.000 0.000 0.000 0.000 0.000 "
+        },
+        {
+            "seed": 21,
+            "success": true,
+            "grasped": true,
+            "lift_mm": 249.91371154785156,
+            "on_rod_before_release": true,
+            "final_reward": 2.5907726287841797,
+            "mug_y_mm": 159.41246032714844,
+            "trace": "0.197 0.060 0.151 0.179 0.010 0.173 0.154 0.039 0.185 0.126 "
+        },
+        {
+            "seed": 22,
+            "success": true,
+            "grasped": true,
+            "lift_mm": 244.94923400878906,
+            "on_rod_before_release": true,
+            "final_reward": 2.6087474822998047,
+            "mug_y_mm": 189.6866455078125,
+            "trace": "0.307 0.417 0.086 0.325 0.398 0.061 0.337 0.391 0.037 0.356 "
+        },
+        {
+            "seed": 23,
+            "success": true,
+            "grasped": true,
+            "lift_mm": 247.071044921875,
+            "on_rod_before_release": true,
+            "final_reward": 2.5934736728668213,
+            "mug_y_mm": 175.1891632080078,
+            "trace": "0.137 0.048 0.108 0.121 0.040 0.096 0.114 0.043 0.123 0.103 "
+        },
+        {
+            "seed": 24,
+            "success": true,
+            "grasped": true,
+            "lift_mm": 250.85498046875,
+            "on_rod_before_release": true,
+            "final_reward": 2.580378532409668,
+            "mug_y_mm": 156.91810607910156,
+            "trace": "0.131 0.035 0.107 0.131 0.024 0.117 0.107 0.059 0.112 0.086 "
+        },
+        {
+            "seed": 25,
+            "success": false,
+            "grasped": true,
+            "lift_mm": 250.97361755371094,
+            "on_rod_before_release": false,
+            "final_reward": 0.007881641387939453,
+            "mug_y_mm": 0.0000782310962677002,
+            "trace": "0.000 0.000 0.000 0.000 0.000 0.000 0.000 0.000 0.000 0.000 0.000 0.000 0.000 0.000 0.000 0.000 0.000 0.000 0.000 0.000 0.000 0.000 0.000 0.000 0.000 0.000 0.000 0.000 0.000 0.000 "
+        },
+        {
+            "seed": 26,
+            "success": true,
+            "grasped": true,
+            "lift_mm": 245.5606231689453,
+            "on_rod_before_release": true,
+            "final_reward": 2.586869478225708,
+            "mug_y_mm": 151.1869659423828,
+            "trace": "0.134 0.207 0.113 0.103 0.214 0.100 0.120 0.219 0.084 0.086 "
+        },
+        {
+            "seed": 27,
+            "success": true,
+            "grasped": true,
+            "lift_mm": 251.57444763183594,
+            "on_rod_before_release": true,
+            "final_reward": 2.57121205329895,
+            "mug_y_mm": 162.04708862304688,
+            "trace": "0.085 0.039 0.082 0.083 0.039 0.084 0.080 0.040 0.086 0.077 "
+        },
+        {
+            "seed": 28,
+            "success": true,
+            "grasped": true,
+            "lift_mm": 248.83096313476563,
+            "on_rod_before_release": true,
+            "final_reward": 2.5501606464385986,
+            "mug_y_mm": 169.32772827148438,
+            "trace": "0.020 0.006 0.025 0.020 0.007 0.023 0.016 0.010 0.025 0.016 "
+        },
+        {
+            "seed": 29,
+            "success": false,
+            "grasped": true,
+            "lift_mm": 249.6792449951172,
+            "on_rod_before_release": false,
+            "final_reward": 0.0002505183219909668,
+            "mug_y_mm": 36.23480987548828,
+            "trace": "0.000 0.000 0.000 0.000 0.000 0.000 0.000 0.000 0.000 0.000 0.000 0.000 0.000 0.000 0.000 0.000 0.000 0.000 0.000 0.000 0.000 0.000 0.000 0.000 0.000 0.000 0.000 0.000 0.000 0.000 "
+        }
+    ]
+}

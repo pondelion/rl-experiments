@@ -140,12 +140,38 @@ function startUnity(u) {
     status.textContent = `読み込めませんでした: ${err}`;
   });
 
+  if (u.depth_model) startDepthModel(u.depth_model);
   if (window.createUnityInstance) return launch();
   const script = document.createElement("script");
   script.src = `${u.build_url}/${u.name}.loader.js`;
   script.onload = launch;
   script.onerror = () => { status.textContent = "ローダーを読み込めませんでした"; };
   document.body.appendChild(script);
+}
+
+// exp00011: Unity の場面が撮った RGB から深度を推定する(INT8 の ONNX を ONNX Runtime Web で動かす。exp00010 の vision と同じ Worker)。
+// Unity の側(NbvDepth.jslib)は window.rlDepth の status(0: 無い、1: 準備中、2: 使える、3: 失敗)を見て、run(rgb) を呼ぶ。
+// rgb は (256, 256, 3) uint8(行は下から)、返すのは物の外を 0 にした深度 (256, 256) float32 [m](行は下から)。
+function startDepthModel(url) {
+  if (window.rlDepth) return;
+  const depth = { status: 1, backend: null, session: null };
+  window.rlDepth = depth;
+  depth.run = async (rgb) => {
+    const out = await depth.session.run({ rgb: { type: "uint8", data: rgb, dims: [256, 256, 3] } });
+    return out.depth.data;
+  };
+  (async () => {
+    const { fetchWithProgress, createSession } = await import("./vision/lib/runtime.js");
+    const model = await fetchWithProgress(url, () => {});
+    const { session, backend } = await createSession(model, "auto", "all", (t) => console.log(t));
+    depth.session = session;
+    depth.backend = backend;
+    depth.status = 2;
+    console.log(`depth model ready: ${backend}`);
+  })().catch((err) => {
+    depth.status = 3;
+    console.error("depth model failed", err);
+  });
 }
 
 function quitUnity() {
